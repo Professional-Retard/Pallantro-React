@@ -71,9 +71,6 @@ export const refillPitsFromStash = (currentPits: Pit[], playerStash: Seed[], ene
         if (p.isKasi) continue;
         if (pPool.length >= 12) {
             for(let k = 0; k < 12; k++) p.seeds.push(pPool.pop()!);
-        } else if (pPool.length > 0) {
-            const remainder = pPool.length;
-            for(let k = 0; k < remainder; k++) p.seeds.push(pPool.pop()!);
         } else {
             p.isRubbish = true;
         }
@@ -85,9 +82,6 @@ export const refillPitsFromStash = (currentPits: Pit[], playerStash: Seed[], ene
         if (p.isKasi) continue;
         if (ePool.length >= 12) {
             for(let k = 0; k < 12; k++) p.seeds.push(ePool.pop()!);
-        } else if (ePool.length > 0) {
-            const remainder = ePool.length;
-            for(let k = 0; k < remainder; k++) p.seeds.push(ePool.pop()!);
         } else {
             p.isRubbish = true;
         }
@@ -107,17 +101,22 @@ export const simulateMove = (startIndex: number, initialPits: Pit[], isEnemy: bo
         currIdx = getNextValidPit(currIdx, pits);
         pits[currIdx].seeds.push(hand.pop()!);
         
-        if (isEnemy && currIdx === 10) score += 10;
-        if (!isEnemy && currIdx === 3) score += 10;
+        if (pits[currIdx].seeds.length === 4 && !pits[currIdx].isKasi) {
+            score += 4;
+            pits[currIdx].seeds = [];
+        }
+        
+        if (isEnemy && currIdx === 10) score += 1;
+        if (!isEnemy && currIdx === 3) score += 1;
 
         if (hand.length === 0) {
             let nextPit = getNextValidPit(currIdx, pits);
             if (pits[nextPit].seeds.length === 0) {
                 let capturePit = getNextValidPit(nextPit, pits);
                 if (pits[capturePit].isKasi) {
-                    score += 500;
+                    score += 20; // valuing kasi capture heavily
                 } else {
-                    score += pits[capturePit].seeds.length * 100;
+                    score += pits[capturePit].seeds.length;
                     pits[capturePit].seeds = [];
                 }
                 break;
@@ -126,55 +125,83 @@ export const simulateMove = (startIndex: number, initialPits: Pit[], isEnemy: bo
             } else {
                 hand = [...pits[nextPit].seeds];
                 pits[nextPit].seeds = [];
-                score += 5;
             }
         }
     }
     return { score, resultingPits: pits };
 };
 
+const evaluateBoard = (pits: Pit[]) => {
+    let score = 0;
+    for (let i = 7; i <= 13; i++) {
+        if (!pits[i].isKasi && !pits[i].isRubbish) {
+            score += pits[i].seeds.length;
+        }
+    }
+    for (let i = 0; i <= 6; i++) {
+        if (!pits[i].isKasi && !pits[i].isRubbish) {
+            score -= pits[i].seeds.length;
+        }
+    }
+    return score;
+};
+
+export const minimax = (pits: Pit[], depth: number, isMaximizingPlayer: boolean, alpha: number, beta: number): number => {
+    if (depth === 0) {
+        return evaluateBoard(pits);
+    }
+
+    if (isMaximizingPlayer) {
+        let maxEval = -Infinity;
+        const validPits = pits.filter(p => p.id >= 7 && p.id <= 13 && p.id !== 10 && !p.isRubbish && p.seeds.length > 0);
+        if (validPits.length === 0) return evaluateBoard(pits);
+
+        for (let p of validPits) {
+            const { score, resultingPits } = simulateMove(p.id, pits, true);
+            let evalResult = score + minimax(resultingPits, depth - 1, false, alpha, beta);
+            maxEval = Math.max(maxEval, evalResult);
+            alpha = Math.max(alpha, evalResult);
+            if (beta <= alpha) break;
+        }
+        return maxEval;
+    } else {
+        let minEval = Infinity;
+        const validPits = pits.filter(p => p.id >= 0 && p.id <= 6 && p.id !== 3 && !p.isRubbish && p.seeds.length > 0);
+        if (validPits.length === 0) return evaluateBoard(pits);
+
+        for (let p of validPits) {
+            const { score, resultingPits } = simulateMove(p.id, pits, false);
+            let evalResult = -score + minimax(resultingPits, depth - 1, true, alpha, beta);
+            minEval = Math.min(minEval, evalResult);
+            beta = Math.min(beta, evalResult);
+            if (beta <= alpha) break;
+        }
+        return minEval;
+    }
+};
+
 export const getBestAIMove = (pits: Pit[], ante: number): number => {
     const validPits = pits.filter(p => p.id >= 7 && p.id <= 13 && p.id !== 10 && !p.isRubbish && p.seeds.length > 0);
     if (validPits.length === 0) return -1;
-
+    
     let bestId = validPits[0].id;
     let maxScore = -Infinity;
+    let depth = 5; // Deep search for perfect play
 
     for (let p of validPits) {
-        const { score: aiScore, resultingPits } = simulateMove(p.id, pits, true);
+        const { score, resultingPits } = simulateMove(p.id, pits, true);
+        const moveScore = score + minimax(resultingPits, depth - 1, false, -Infinity, Infinity);
         
-        let finalScore = aiScore;
-
-        if (true) {
-            // Ruthless: simulate player's best response and subtract it
-            const validPlayerPits = resultingPits.filter(sp => sp.id >= 0 && sp.id <= 6 && sp.id !== 3 && !sp.isRubbish && sp.seeds.length > 0);
-            let maxPlayerScore = 0;
-            for (let pp of validPlayerPits) {
-                const { score: playerScore } = simulateMove(pp.id, resultingPits, false);
-                if (playerScore > maxPlayerScore) {
-                    maxPlayerScore = playerScore;
-                }
-            }
-            finalScore -= maxPlayerScore;
-        }
-
-        // To make AI even more ruthless, we can check its own SECOND move if it gets another turn (which it doesn't usually unless kasi or something, but we just stick to depth 1 for now, it's enough)
-        if (finalScore > maxScore) {
-            maxScore = finalScore;
+        if (moveScore > maxScore) {
+            maxScore = moveScore;
             bestId = p.id;
-        } else if (finalScore === maxScore) {
-            // tie breaker: prefer moves that maximize the number of seeds on the AI's side
-            const aiSeedsPrevious = pits.filter(p => p.id >= 7 && p.id <= 13 && !p.isKasi).reduce((sum, p) => sum + p.seeds.length, 0);
-            const aiSeedsResulting = resultingPits.filter(p => p.id >= 7 && p.id <= 13 && !p.isKasi).reduce((sum, p) => sum + p.seeds.length, 0);
-            const prevBestResult = simulateMove(bestId, pits, true).resultingPits;
-            const prevBestSeedsResulting = prevBestResult.filter(p => p.id >= 7 && p.id <= 13 && !p.isKasi).reduce((sum, p) => sum + p.seeds.length, 0);
-
-            if (aiSeedsResulting > prevBestSeedsResulting) {
+        } else if (moveScore === maxScore) {
+            if (Math.random() > 0.5) {
                 bestId = p.id;
             }
         }
     }
-
+    
     return bestId;
 };
 

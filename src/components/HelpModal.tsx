@@ -15,19 +15,19 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#3e2723]/80 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="bg-[#1a1a1a] border border-white/10 rounded-xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl"
+            className="pixel-panel max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-white/5">
               <h2 className="text-2xl font-display text-white uppercase flex items-center gap-2">
-                <HelpCircle className="w-6 h-6 text-blue-400" />
+                <HelpCircle className="w-6 h-6 text-amber-400" />
                 How to Play
               </h2>
               <button
@@ -40,7 +40,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
             
             <div className="p-6 overflow-y-auto font-sans text-white/80 space-y-8 custom-scrollbar">
               <section>
-                <h3 className="text-xl font-display text-blue-400 uppercase mb-3">Goal of the Game</h3>
+                <h3 className="text-xl font-display text-amber-400 uppercase mb-3">Goal of the Game</h3>
                 <p className="leading-relaxed">
                   Beat each blind's target score by accumulating enough Chips multiplied by your Mult. 
                   You play by "sowing" seeds around the board, originating from the traditional game of Ali Guli Mane.
@@ -48,7 +48,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               </section>
 
               <section>
-                <h3 className="text-xl font-display text-blue-400 uppercase mb-3">The Board</h3>
+                <h3 className="text-xl font-display text-amber-400 uppercase mb-3">The Board</h3>
                 <ul className="list-disc pl-5 space-y-2 leading-relaxed">
                   <li>The board has 14 pits total: 7 on your side (bottom) and 7 on the opponent's side (top).</li>
                   <li>At the start of an Ante, each active pit is filled with 12 seeds.</li>
@@ -57,7 +57,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               </section>
 
               <section>
-                <h3 className="text-xl font-display text-blue-400 uppercase mb-3">Sowing Rules</h3>
+                <h3 className="text-xl font-display text-amber-400 uppercase mb-3">Sowing Rules</h3>
                 <ul className="list-disc pl-5 space-y-2 leading-relaxed">
                   <li>When it's your turn, click one of your non-empty pits to pick up all its seeds and start sowing them counter-clockwise, one seed per pit.</li>
                   <li>If the last seed falls into a non-empty pit, you immediately pick up all seeds in that pit and continue sowing.</li>
@@ -67,7 +67,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               </section>
 
               <section>
-                <h3 className="text-xl font-display text-blue-400 uppercase mb-3">Kasi (Safe Havens)</h3>
+                <h3 className="text-xl font-display text-amber-400 uppercase mb-3">Kasi (Safe Havens)</h3>
                 <ul className="list-disc pl-5 space-y-2 leading-relaxed">
                   <li>Seeds dropped into Kasi pits are safe and can never be picked up to continue sowing.</li>
                   <li>If your last seed falls into a Kasi pit, you do not pick up its seeds. Your turn ends.</li>
@@ -76,7 +76,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               </section>
 
               <section>
-                <h3 className="text-xl font-display text-blue-400 uppercase mb-3">Pasu (Cows)</h3>
+                <h3 className="text-xl font-display text-amber-400 uppercase mb-3">Pasu (Cows)</h3>
                 <ul className="list-disc pl-5 space-y-2 leading-relaxed">
                   <li>When a pit accumulates exactly 4 seeds during a turn, it becomes a "Pasu" (Cow).</li>
                   <li>Pasu pits belong to whoever formed them, but can be claimed if someone else lands their last seed there.</li>
@@ -85,7 +85,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               </section>
 
               <section>
-                <h3 className="text-xl font-display text-blue-400 uppercase mb-3">Scoring</h3>
+                <h3 className="text-xl font-display text-amber-400 uppercase mb-3">Scoring</h3>
                 <ul className="list-disc pl-5 space-y-2 leading-relaxed">
                   <li><strong>Chips:</strong> Base points earned during your turn (e.g., from capturing seeds).</li>
                   <li><strong>Mult:</strong> The multiplier applied to your chips. Starts at 1x. Increases during long sowing chains or by capturing Pasu.</li>
@@ -95,7 +95,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               </section>
 
               <section>
-                <h3 className="text-xl font-display text-blue-400 uppercase mb-3">Ante Reset</h3>
+                <h3 className="text-xl font-display text-amber-400 uppercase mb-3">Ante Reset</h3>
                 <ul className="list-disc pl-5 space-y-2 leading-relaxed">
                   <li>At the end of an Ante, all seeds on your side (plus your share of the Kasi pits) go into your stash.</li>
                   <li>Then, your pits are refilled using seeds from your stash. <strong>Each pit requires exactly 12 seeds.</strong></li>

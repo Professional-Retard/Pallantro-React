@@ -23,6 +23,9 @@ export const useSowEngine = (
 
   const pitsRef = useRef(pits);
   useEffect(() => { pitsRef.current = pits; }, [pits]);
+  
+  const playerStashRef = useRef(playerStash);
+  useEffect(() => { playerStashRef.current = playerStash; }, [playerStash]);
 
   const turnRef = useRef({
      localPits: [] as Pit[],
@@ -40,16 +43,22 @@ export const useSowEngine = (
   }, [talismans]);
 
   const handlePasuTap = (pitId: number, isEnemy: boolean = false) => {
-      let captured: Seed[] = [];
-      
       if (turnRef.current.isRunning) {
           const pit = turnRef.current.localPits[pitId];
           if (pit && pit.pasuActive && !pit.isKasi) {
               pit.pasuActive = false;
               turnRef.current.pasuTaps.push(pitId);
-              captured = [...pit.seeds];
+              const captured = [...pit.seeds];
               pit.seeds = [];
               setPits([...turnRef.current.localPits]);
+              if (captured.length > 0) {
+                  if (isEnemy) {
+                      setEnemyStash(s => [...s, ...captured]);
+                  } else {
+                      setPlayerStash(s => [...s, ...captured]);
+                  }
+                  playPasu();
+              }
           }
       } else {
           const currentPits = pitsRef.current;
@@ -57,19 +66,18 @@ export const useSowEngine = (
           if (pit && pit.pasuActive && !pit.isKasi) {
               const newPits = currentPits.map(p => ({...p, seeds: [...p.seeds]}));
               newPits[pitId].pasuActive = false;
-              captured = [...newPits[pitId].seeds];
+              const captured = [...newPits[pitId].seeds];
               newPits[pitId].seeds = [];
+              if (captured.length > 0) {
+                  if (isEnemy) {
+                      setEnemyStash(s => [...s, ...captured]);
+                  } else {
+                      setPlayerStash(s => [...s, ...captured]);
+                  }
+                  playPasu();
+              }
               setPits(newPits);
           }
-      }
-      
-      if (captured.length > 0) {
-          if (isEnemy) {
-              setEnemyStash(s => [...s, ...captured]);
-          } else {
-              setPlayerStash(s => [...s, ...captured]);
-          }
-          playPasu();
       }
   };
 
@@ -142,7 +150,15 @@ export const useSowEngine = (
           if (!isEnemy) turnRef.current.chips += dropChips;
 
           if (currentSeeds.length === 4 && !localPits[currIdx].isKasi) {
-              localPits[currIdx].pasuActive = true;
+              if (isEnemy) {
+                  const captured = [...currentSeeds];
+                  currentSeeds = [];
+                  setEnemyStash(s => [...s, ...captured]);
+                  playPasu();
+                  localPits[currIdx].pasuActive = false;
+              } else {
+                  localPits[currIdx].pasuActive = true;
+              }
           } else {
               localPits[currIdx].pasuActive = false;
           }
@@ -179,7 +195,12 @@ export const useSowEngine = (
                           setPermanentMult(m => m + 1);
                       } else {
                           if (turnRef.current.talismans.includes('t_kasi_greed')) {
-                              setPlayerStash(s => s.slice(Math.floor(s.length * 0.1))); // lose 10% stash
+                              const currentStash = playerStashRef.current;
+                              const numToLose = Math.floor(currentStash.length * 0.1);
+                              const lostSeeds = currentStash.slice(0, numToLose);
+                              const newPlayerStash = currentStash.slice(numToLose);
+                              setPlayerStash(newPlayerStash);
+                              setEnemyStash(es => [...es, ...lostSeeds]);
                           }
                       }
                   } else {

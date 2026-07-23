@@ -6,7 +6,7 @@ export const TALISMANS: Talisman[] = [
   { id: 't_thief', name: 'Kallan (Thief)', tier: 'uncommon', description: 'Capturing seeds from the Enemy side gives +200 chips per seed.', cost: 15 },
   { id: 't_saaral', name: 'Saaral (The Drizzle)', tier: 'uncommon', description: 'Top row drops grant +25 Chips instead of +10.', cost: 15 },
   { id: 't_kuberan', name: 'Kuberan (Hoarder)', tier: 'rare', description: 'Personal stash contributes x3 to score after each turn.', cost: 20 },
-  { id: 't_kasi_greed', name: 'Kasi Greed (Banker)', tier: 'rare', description: 'x3 Mult when claiming Kasi. -10% chips if enemy claims.', cost: 25 },
+  { id: 't_kasi_greed', name: 'Kasi Greed (Banker)', tier: 'rare', description: 'x3 Mult when claiming Kasi. Enemy steals 10% of stash if they claim it.', cost: 25 },
   { id: 't_mystery', name: 'Mystery (???)', tier: 'mystery', description: 'Grants a random powerful effect for this Ante.', cost: 20 }
 ];
 

@@ -10,6 +10,14 @@ import { initAudio } from './engine/audio';
 import { HelpModal } from './components/HelpModal';
 import { HelpCircle } from 'lucide-react';
 
+const TossingShell = ({ faceUp, className = "" }: { faceUp: boolean, className?: string }) => (
+  <svg width="48" height="64" viewBox="0 0 12 16" className={`${className} text-[#f5e6d3] drop-shadow-[0px_4px_0_rgba(0,0,0,0.5)]`} style={{ shapeRendering: 'crispEdges' }}>
+     <path fill="#000" d="M4 0h4v2h2v2h2v8h-2v2H8v2H4v-2H2v-2H0V4h2V2h2V0z"/>
+     <path fill="currentColor" d="M4 2h4v2h2v8H8v2H4v-2H2V4h2V2z"/>
+     {faceUp && <path fill="#000" d="M5 4h2v8H5V4z"/>}
+  </svg>
+);
+
 export default function App() {
   const [route, setRoute] = useState<'menu'|'game'|'shop'|'gameover'|'ante_summary'>('menu');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -20,7 +28,6 @@ export default function App() {
   const [talismans, setTalismans] = useState<Talisman[]>([]);
   const [permanentMult, setPermanentMult] = useState(0);
   const [gold, setGold] = useState(0);
-
   const [anteIdx, setAnteIdx] = useState(0);
   const [blindIdx, setBlindIdx] = useState(0);
   const [score, setScore] = useState(0); 
@@ -33,10 +40,16 @@ export default function App() {
   const [tossPhase, setTossPhase] = useState<'idle'|'tossing'|'done'>('done');
   const [transitionPhase, setTransitionPhase] = useState<'none'|'collecting'|'refilling'>('none');
   const [fastMode, setFastMode] = useState(false);
+  const [isInjectMode, setIsInjectMode] = useState(false);
   const skipRef = React.useRef(false);
 
   const currentAnte = ANTES[anteIdx];
   const currentBlind = currentAnte?.blinds[blindIdx];
+
+  const playerStashRef = React.useRef(stash);
+  const enemyStashRef = React.useRef(enemyStash);
+  React.useEffect(() => { playerStashRef.current = stash; }, [stash]);
+  React.useEffect(() => { enemyStashRef.current = enemyStash; }, [enemyStash]);
 
   const startGame = () => {
     initAudio();
@@ -51,19 +64,21 @@ export default function App() {
     setScore(0);
     setBlindScore(0);
     setSowsLeft(4);
-    startBlind();
-    setRoute('game');
+    setTurnHistory([]);
+    setRoute('shop');
   };
 
   const startBlind = () => {
       setTurnHistory([]);
       setTossPhase('tossing');
       setFastMode(false);
+      
+      const goesFirst = Math.random() > 0.5 ? 'player' : 'enemy';
+      setActivePlayer(goesFirst);
+      setRoute('game');
       setTimeout(() => {
-          const goesFirst = Math.random() > 0.5 ? 'player' : 'enemy';
-          setActivePlayer(goesFirst);
           setTossPhase('done');
-      }, 2000);
+      }, 2500);
   };
 
   const [turnHistory, setTurnHistory] = useState<{chips: number, mult: number, stashBonus: number, finalScore: number}[]>([]);
@@ -106,6 +121,20 @@ export default function App() {
       handleSowComplete
   );
 
+  const validPlayerMoves = pits.filter(p => p.id <= 6 && !p.isKasi && !p.isRubbish && p.seeds.length > 0).length;
+  const needsPlayerInject = validPlayerMoves === 0 && activePlayer === 'player' && tossPhase === 'done' && !isSowing && transitionPhase === 'none';
+
+  useEffect(() => {
+     if (needsPlayerInject && stash.length < 12) {
+         setGameOverReason('Bankrupt! You ran out of seeds and cannot inject.');
+         setTimeout(() => setRoute('gameover'), 1000);
+     }
+  }, [needsPlayerInject, stash.length]);
+
+  useEffect(() => {
+      if (!needsPlayerInject) setIsInjectMode(false);
+  }, [needsPlayerInject]);
+
   const pitsRef = React.useRef(pits);
   React.useEffect(() => { pitsRef.current = pits; }, [pits]);
 
@@ -118,15 +147,12 @@ export default function App() {
               if (isCancelled) return;
               
               const currentAnteNumber = currentAnte?.ante || 1;
-              const prob = Math.min(1, currentAnteNumber / 8); 
-              
-              pitsRef.current.forEach(p => {
-                 if (p.id >= 7 && p.id <= 13 && p.pasuActive) {
-                    if (Math.random() < prob) {
-                       handlePasuTap(p.id, true);
-                    }
-                 }
-              });
+              const pitsToTap = pitsRef.current.filter(p => p.pasuActive && !p.isKasi);
+              for (const p of pitsToTap) {
+                  handlePasuTap(p.id, true);
+                  await new Promise(r => setTimeout(r, 200));
+                  if (isCancelled) return;
+              }
 
               await new Promise(r => setTimeout(r, 500));
               if (isCancelled) return;
@@ -136,7 +162,31 @@ export default function App() {
               if (bestPit !== -1) {
                   runSow(bestPit, true, latestPits);
               } else {
-                  handleSowComplete({ chips: 0, mult: 0, stashBonus: 0, finalScore: 0 }, true);
+                  if (enemyStashRef.current.length < 12) {
+                      setGameOverReason('Victory! The opponent ran out of seeds and cannot inject.');
+                      setTimeout(() => setRoute('gameover'), 1000);
+                      return;
+                  }
+                  
+                  const emptyPits = latestPits.filter(p => p.id >= 7 && p.id <= 13 && p.id !== 10 && !p.isRubbish && p.seeds.length === 0);
+                  if (emptyPits.length > 0) {
+                      const targetPit = emptyPits[Math.floor(Math.random() * emptyPits.length)].id;
+                      
+                      const newEnemyStash = [...enemyStashRef.current];
+                      const injectedSeeds = newEnemyStash.splice(0, 12);
+                      setEnemyStash(newEnemyStash);
+                      
+                      const newPits = latestPits.map(p => ({ ...p, seeds: [...p.seeds] }));
+                      newPits[targetPit].seeds = injectedSeeds;
+                      setPits(newPits);
+                      
+                      await new Promise(r => setTimeout(r, 800));
+                      if (isCancelled) return;
+                      
+                      runSow(targetPit, true, newPits);
+                  } else {
+                      handleSowComplete({ chips: 0, mult: 0, stashBonus: 0, finalScore: 0 }, true);
+                  }
               }
           };
 
@@ -146,7 +196,7 @@ export default function App() {
       }
   }, [activePlayer, route, tossPhase, isSowing, currentAnte, transitionPhase]);
 
-  const nextBlind = () => {
+  const prepareNextBlind = () => {
      if (transitionPhase !== 'none') return;
      let nextBlindIdx = blindIdx + 1;
      let nextAnteIdx = anteIdx;
@@ -165,7 +215,7 @@ export default function App() {
      }
 
      if (isNewAnte) {
-         setTalismans([]); // expire modifiers
+         setTalismans([]);
          setRoute('game');
          setTransitionPhase('collecting');
          
@@ -214,10 +264,23 @@ export default function App() {
              }
              
              if (!skipRef.current) await new Promise(resolve => setTimeout(resolve, 1000));
+             
+             if (currentPStash.length < 12) {
+                 setGameOverReason('Bankrupt! You ran out of seeds.');
+                 setRoute('gameover');
+                 return;
+             }
+             if (currentEStash.length < 12) {
+                 setGameOverReason('Victory! The opponent ran out of seeds.');
+                 setRoute('gameover');
+                 return;
+             }
+
              setTransitionPhase('refilling');
              if (!skipRef.current) await new Promise(resolve => setTimeout(resolve, 800));
              
              // Refill animation
+             
              for (let i = 0; i <= 6; i++) {
                  let p = currentPits[i];
                  if (p.isKasi) continue;
@@ -249,23 +312,11 @@ export default function App() {
              if (!skipRef.current) await new Promise(resolve => setTimeout(resolve, 1500));
              setTransitionPhase('none');
              
-             if (currentPStash.length < 12 && currentPits.filter(p => p.id <= 6 && !p.isKasi && !p.isRubbish).length === 0) {
-                 setGameOverReason('Bankrupt! You ran out of seeds.');
-                 setRoute('gameover');
-                 return;
-             }
-             if (currentEStash.length < 12 && currentPits.filter(p => p.id >= 7 && p.id <= 13 && !p.isKasi && !p.isRubbish).length === 0) {
-                 setGameOverReason('Victory! The opponent ran out of seeds.');
-                 setRoute('gameover');
-                 return;
-             }
-             
              setAnteIdx(nextAnteIdx);
              setBlindIdx(nextBlindIdx);
              setBlindScore(0);
              setSowsLeft(4);
-             setRoute('game');
-             startBlind();
+             setRoute('shop');
          };
          
          doTransition();
@@ -276,23 +327,28 @@ export default function App() {
      setBlindIdx(nextBlindIdx);
      setBlindScore(0);
      setSowsLeft(4);
-     setRoute('game');
-     startBlind();
+     setRoute('shop');
   };
 
-  const buyTalisman = (t: Talisman) => {
-      if (gold >= t.cost && talismans.length < 5) {
-          setGold(g => g - t.cost);
-          setTalismans([...talismans, t]);
-      }
-  };
-
-  const buyBlessing = (type: SeedType, amount: number, cost: number) => {
-      if (gold >= cost) {
-          setGold(g => g - cost);
-          const { pits: p, stash: s } = mutateRandomSeeds(type, amount, pits, stash);
-          setPits(p);
-          setStash(s);
+  const handleCheckout = (purchasedTalismans: Talisman[], purchasedBlessings: {type: SeedType, amount: number, cost: number}[]) => {
+      let totalCost = purchasedTalismans.reduce((sum, t) => sum + t.cost, 0) + 
+                      purchasedBlessings.reduce((sum, b) => sum + b.cost, 0);
+      
+      if (gold >= totalCost) {
+          setGold(g => g - totalCost);
+          setTalismans(prev => [...prev, ...purchasedTalismans]);
+          
+          if (purchasedBlessings.length > 0) {
+              let currentPits = [...pits];
+              let currentStash = [...stash];
+              purchasedBlessings.forEach(b => {
+                  const result = mutateRandomSeeds(b.type, b.amount, currentPits, currentStash);
+                  currentPits = result.pits;
+                  currentStash = result.stash;
+              });
+              setPits(currentPits);
+              setStash(currentStash);
+          }
       }
   };
 
@@ -301,15 +357,15 @@ export default function App() {
       <AnimatePresence mode="wait">
         {route === 'menu' && (
           <motion.div key="menu" exit={{ opacity: 0 }} className="flex-1 flex flex-col items-center justify-center relative p-8">
-             <div className="absolute inset-0 bg-[#050505] z-0"></div>
+             <div className="absolute inset-0 bg-[#5c3a21] z-0"></div>
              <div className="absolute top-8 right-8 z-20">
-                <button onClick={() => setIsHelpOpen(true)} className="flex items-center gap-2 px-4 py-2 border border-white/20 hover:border-white/50 text-white/70 hover:text-white rounded uppercase font-mono text-sm transition-colors">
+                <button onClick={() => setIsHelpOpen(true)} className="flex items-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
                   <HelpCircle className="w-4 h-4" /> How to Play
                 </button>
              </div>
              <div className="z-10 flex flex-col items-center gap-6">
-                <h1 className="text-6xl md:text-[8rem] font-display text-white mb-2 tracking-[-0.02em]">PALLANTRO</h1>
-                <button onClick={startGame} className="px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded font-display uppercase tracking-wider text-2xl shadow-[0_0_20px_rgba(37,99,235,0.4)] transition-transform hover:-translate-y-1 mt-8">
+                <h1 className="text-6xl md:text-[8rem] font-display text-[#271410] font-bold mb-2 tracking-[-0.02em]">PALLANTRO</h1>
+                <button onClick={startGame} className="px-8 py-4 pixel-btn-primary font-display uppercase tracking-wider text-2xl shadow-[0_0_20px_rgba(37,99,235,0.4)] transition-transform hover:-translate-y-1 mt-8">
                    BEGIN_SOWING
                 </button>
              </div>
@@ -321,18 +377,43 @@ export default function App() {
             
             <AnimatePresence>
               {tossPhase === 'tossing' && transitionPhase === 'none' && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-                   <div className="flex flex-col items-center">
-                       <h2 className="text-4xl font-display text-white mb-4 animate-pulse">TOSSING COWRY SHELLS...</h2>
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-50 flex items-center justify-center bg-[#3e2723]/80 backdrop-blur-sm">
+                   <div className="flex flex-col items-center gap-12">
+                       <div style={{ perspective: '1000px' }} className="w-32 h-40">
+                           <motion.div
+                               animate={{ rotateX: activePlayer === 'player' ? [0, 360, 720, 1080] : [0, 360, 720, 1260] }}
+                               transition={{ duration: 2, ease: "easeOut" }}
+                               style={{ transformStyle: 'preserve-3d' }}
+                               className="w-full h-full relative"
+                           >
+                               <div style={{ backfaceVisibility: 'hidden' }} className="absolute inset-0 flex items-center justify-center">
+                                  <TossingShell faceUp={true} className="w-32 h-40" />
+                               </div>
+                               <div style={{ backfaceVisibility: 'hidden', transform: 'rotateX(180deg)' }} className="absolute inset-0 flex items-center justify-center">
+                                  <TossingShell faceUp={false} className="w-32 h-40" />
+                               </div>
+                           </motion.div>
+                       </div>
+                       <div className="flex flex-col items-center text-center h-24">
+                           <h2 className="text-4xl font-display text-[#271410] font-bold mb-4 animate-pulse">TOSSING COWRY SHELL...</h2>
+                           <motion.div
+                               initial={{ opacity: 0 }}
+                               animate={{ opacity: 1 }}
+                               transition={{ delay: 1.8, duration: 0.2 }}
+                               className="font-mono text-2xl text-[#d84315] uppercase tracking-widest mt-2"
+                           >
+                               {activePlayer === 'player' ? 'Player goes first!' : 'Enemy goes first!'}
+                           </motion.div>
+                       </div>
                    </div>
                 </motion.div>
               )}
               {transitionPhase !== 'none' && (
-                <motion.div initial={{ opacity: 0, y: -50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -50 }} className="absolute top-32 left-1/2 -translate-x-1/2 z-50 bg-[#111] border-2 border-white/20 px-8 py-4 rounded shadow-2xl flex flex-col items-center gap-4">
-                    <h2 className="text-2xl font-display text-white animate-pulse uppercase">
+                <motion.div initial={{ opacity: 0, y: -50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -50 }} className="absolute top-32 left-1/2 -translate-x-1/2 z-50 pixel-panel px-8 py-4 shadow-2xl flex flex-col items-center gap-4">
+                    <h2 className="text-2xl font-display text-[#271410] font-bold animate-pulse uppercase">
                         {transitionPhase === 'collecting' ? 'RECONCILING SEEDS...' : 'REFILLING BOARD...'}
                     </h2>
-                    <button onClick={() => { skipRef.current = true; }} className="text-xs font-mono text-white/50 hover:text-white uppercase px-4 py-2 border border-white/10 hover:border-white/30 rounded">
+                    <button onClick={() => { skipRef.current = true; }} className="text-xs font-mono text-[#d7ccc8] hover:text-[#271410] font-bold uppercase px-4 py-2 border border-white/10 hover:border-white/30 rounded">
                        Skip Animation
                     </button>
                 </motion.div>
@@ -341,37 +422,37 @@ export default function App() {
 
             <AnimatePresence>
               {showScoreInfo && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
-                   <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-[#111] border border-white/10 rounded overflow-hidden max-w-2xl w-full max-h-[80vh] flex flex-col shadow-2xl relative">
-                      <div className="bg-[#1a1a1a] px-6 py-4 border-b border-white/10 flex justify-between items-center sticky top-0">
-                          <span className="font-mono text-white/50 uppercase">Score Info</span>
-                          <button onClick={() => setShowScoreInfo(false)} className="text-white hover:text-rose-400 font-bold transition-colors w-6 h-6 flex items-center justify-center">×</button>
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-[#3e2723]/90 backdrop-blur-md p-4">
+                   <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="pixel-panel max-w-2xl w-full max-h-[80vh] flex flex-col shadow-2xl relative">
+                      <div className="pixel-panel-dark px-6 py-4  flex justify-between items-center sticky top-0">
+                          <span className="font-mono text-[#5d4037] uppercase">Score Info</span>
+                          <button onClick={() => setShowScoreInfo(false)} className="text-[#271410] font-bold hover:text-rose-400 font-bold transition-colors w-6 h-6 flex items-center justify-center">×</button>
                       </div>
                       <div className="overflow-y-auto divide-y divide-white/5 flex-1 p-0">
                          {turnHistory.length === 0 ? (
-                             <div className="p-8 text-center text-white/30 font-mono text-sm uppercase">No turns completed yet.</div>
+                             <div className="p-8 text-center text-[#a1887f] font-mono text-sm uppercase">No turns completed yet.</div>
                          ) : (
                              turnHistory.map((turn, i) => (
                                  <div key={i} className="px-6 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                                      <div className="flex items-center gap-4">
-                                         <div className="bg-blue-500/20 text-blue-400 font-mono text-xs px-2 py-1 rounded">Turn {i + 1}</div>
+                                         <div className="bg-[#5d4037]/20 text-[#5d4037] font-mono text-xs px-2 py-1 rounded font-bold">Turn {i + 1}</div>
                                          <div className="font-mono text-sm">
-                                             <span className="text-white/50 uppercase">Chips: </span>
-                                             <span className="text-white">{turn.chips.toLocaleString()}</span>
+                                             <span className="text-[#5d4037] uppercase">Chips: </span>
+                                             <span className="text-[#271410] font-bold">{turn.chips.toLocaleString()}</span>
                                          </div>
                                          <div className="font-mono text-sm">
-                                             <span className="text-white/50 uppercase">Mult: </span>
-                                             <span className="text-rose-400">{turn.mult}x</span>
+                                             <span className="text-[#5d4037] uppercase">Mult: </span>
+                                             <span className="text-rose-700 font-bold">{turn.mult}x</span>
                                          </div>
                                      </div>
                                      <div className="flex items-center gap-6">
                                          <div className="font-mono text-sm flex flex-col md:items-end">
-                                             <span className="text-white/50 uppercase text-[10px]">Stash Bonus</span>
-                                             <span className="text-green-400">+{turn.stashBonus.toLocaleString()}</span>
+                                             <span className="text-[#5d4037] uppercase text-[10px]">Stash Bonus</span>
+                                             <span className="text-green-700 font-bold">+{turn.stashBonus.toLocaleString()}</span>
                                          </div>
                                          <div className="flex flex-col items-end">
-                                             <span className="text-white/30 text-[10px] font-mono tracking-tighter">({turn.chips}×{turn.mult})+{turn.stashBonus}</span>
-                                             <div className="font-display text-2xl text-blue-400 w-24 text-right">
+                                             <span className="text-[#8d6e63] text-[10px] font-mono tracking-tighter font-bold">({turn.chips}×{turn.mult})+{turn.stashBonus}</span>
+                                             <div className="font-display text-2xl text-amber-700 w-24 text-right">
                                                  {turn.finalScore.toLocaleString()}
                                              </div>
                                          </div>
@@ -380,9 +461,9 @@ export default function App() {
                              ))
                          )}
                       </div>
-                      <div className="bg-[#1a1a1a] px-6 py-4 border-t border-white/10 flex justify-between items-center sticky bottom-0 mt-auto">
-                          <span className="font-mono text-white/50 uppercase">Total Score</span>
-                          <span className="font-display text-4xl text-blue-500">{blindScore.toLocaleString()}</span>
+                      <div className="pixel-panel-dark px-6 py-4  flex justify-between items-center sticky bottom-0 mt-auto">
+                          <span className="font-mono text-[#d7ccc8] uppercase">Total Score</span>
+                          <span className="font-display text-4xl text-amber-400">{blindScore.toLocaleString()}</span>
                       </div>
                    </motion.div>
                 </motion.div>
@@ -392,17 +473,17 @@ export default function App() {
             <header className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 md:mb-12 gap-4 relative z-10">
                <div className="flex flex-col">
                   <div className="flex items-center gap-4 mb-2">
-                     <span className="font-mono text-blue-500 text-sm tracking-widest uppercase">RUNNING_BLIND // ANTE_{currentAnte.ante < 10 ? `0${currentAnte.ante}` : currentAnte.ante}</span>
-                     <button onClick={() => setIsHelpOpen(true)} className="flex items-center gap-2 px-3 py-1 border border-white/20 hover:border-white/50 text-white/70 hover:text-white rounded uppercase font-mono text-[10px] transition-colors pointer-events-auto" title="How to Play">
+                     <span className="font-mono text-amber-500 text-sm tracking-widest uppercase">RUNNING_BLIND // ANTE_{currentAnte.ante < 10 ? `0${currentAnte.ante}` : currentAnte.ante}</span>
+                     <button onClick={() => setIsHelpOpen(true)} className="flex items-center gap-2 px-3 py-1 pixel-btn uppercase font-mono text-[10px] transition-colors pointer-events-auto" title="How to Play">
                        <HelpCircle className="w-3 h-3" /> How to Play
                      </button>
                   </div>
-                  <h1 className={`text-5xl md:text-8xl font-display leading-none uppercase ${currentBlind.isBoss ? 'text-rose-500' : 'text-white'}`}>{currentBlind.name}</h1>
+                  <h1 className={`text-5xl md:text-8xl font-display leading-none uppercase ${currentBlind.isBoss ? 'text-rose-500' : 'text-[#271410] font-bold'}`}>{currentBlind.name}</h1>
                </div>
                
                <div className="text-left md:text-right flex flex-col items-start md:items-end">
                   <div className="flex gap-4 mb-2">
-                    <div className="bg-[#1a1a1a] px-4 py-1 rounded border border-white/10 flex flex-col items-start md:items-end">
+                    <div className="pixel-panel-dark px-4 py-1 rounded border border-white/10 flex flex-col items-start md:items-end">
                       <span className="font-mono text-[10px] block opacity-50 uppercase">Target Score</span>
                       <span className="font-display text-2xl text-yellow-500">{currentBlind.target.toLocaleString()}</span>
                     </div>
@@ -411,11 +492,11 @@ export default function App() {
                     <span className="font-mono text-xs opacity-50">SOWS REMAINING:</span>
                     <div className="flex gap-1">
                       {Array.from({ length: 4 }).map((_, i) => (
-                         <div key={i} className={`w-3 h-6 ${i < sowsLeft ? 'bg-blue-500' : 'bg-white/20'}`}></div>
+                         <div key={i} className={`w-3 h-6 ${i < sowsLeft ? 'bg-amber-600' : 'bg-white/20'}`}></div>
                       ))}
                     </div>
                   </div>
-                  <button onClick={() => setFastMode(!fastMode)} className={`mt-2 font-mono text-xs px-2 py-1 rounded border transition-colors ${fastMode ? 'bg-blue-500/20 text-blue-400 border-blue-500/50' : 'bg-transparent text-white/50 border-white/20 hover:text-white'}`}>
+                  <button onClick={() => setFastMode(!fastMode)} className={`mt-2 font-mono text-xs px-2 py-1 rounded border transition-colors ${fastMode ? 'bg-[#d84315]/20 text-[#d84315] border-blue-500/50' : 'bg-transparent text-[#d7ccc8] border-white/20 hover:text-[#271410] font-bold'}`}>
                       {fastMode ? '>> FAST SOW' : 'NORMAL SOW'}
                   </button>
                </div>
@@ -424,7 +505,7 @@ export default function App() {
             {talismans.length > 0 && (
               <div className="flex gap-2 mb-4 justify-start overflow-x-auto">
                  {talismans.map(t => (
-                    <div key={t.id} className="text-xs bg-[#111] border border-white/10 px-3 py-1 rounded-sm text-white/70 font-mono uppercase">
+                    <div key={t.id} className="text-xs bg-[#111] border border-white/10 px-3 py-1 rounded-sm text-[#d7ccc8] font-bold font-mono uppercase">
                        {t.name}
                     </div>
                  ))}
@@ -438,35 +519,68 @@ export default function App() {
 
             <main className="flex-1 flex flex-col items-center justify-center w-full relative">
                <div className="w-full flex justify-between items-center mb-4 px-8">
-                  <div className="flex items-center gap-4 text-white/50 font-mono text-sm uppercase">
-                      Enemy Stash: <span className="text-white text-xl">{enemyStash.length}</span>
+                  <div className="flex items-center gap-4 text-[#d7ccc8] font-mono text-sm uppercase">
+                      Enemy Stash: <span className="text-[#271410] font-bold text-xl">{enemyStash.length}</span>
                   </div>
                   {activePlayer === 'enemy' && tossPhase === 'done' && (
                       <div className="text-rose-500 font-mono animate-pulse uppercase">Enemy is thinking...</div>
                   )}
                </div>
                
-               <Board pits={pits} isSowing={isSowing} onPitClick={(id) => {
-                   if (activePlayer === 'player' && tossPhase === 'done') runSow(id, false, pitsRef.current);
+               <Board pits={pits} isSowing={isSowing} isInjectMode={isInjectMode} onPitClick={(id) => {
+                   if (activePlayer === 'player' && tossPhase === 'done' && !isSowing) {
+                       const pit = pitsRef.current[id];
+                       if (isInjectMode) {
+                           if (pit.id <= 6 && !pit.isKasi && !pit.isRubbish && pit.seeds.length === 0) {
+                               if (playerStashRef.current.length >= 12) {
+                                   const newStash = [...playerStashRef.current];
+                                   const injected = newStash.splice(0, 12);
+                                   setStash(newStash);
+                                   
+                                   const newPits = pitsRef.current.map(p => ({ ...p, seeds: [...p.seeds] }));
+                                   newPits[id].seeds = injected;
+                                   setPits(newPits);
+                                   
+                                   setIsInjectMode(false);
+                               }
+                           }
+                       } else {
+                           if (pit.id <= 6 && !pit.isKasi && !pit.isRubbish && pit.seeds.length > 0) {
+                               runSow(id, false, pitsRef.current);
+                           }
+                       }
+                   }
                }} onPasuTap={handlePasuTap} />
 
                <div className="w-full flex justify-between items-center mt-4 px-8">
-                  <div className="flex items-center gap-4 text-white/50 font-mono text-sm uppercase">
-                      Player Stash: <span className="text-blue-400 text-xl">{stash.length}</span>
+                  <div className="flex items-center gap-4 text-[#d7ccc8] font-mono text-sm uppercase">
+                      Player Stash: <span className="text-[#d84315] text-xl">{stash.length}</span>
                   </div>
                   {activePlayer === 'player' && tossPhase === 'done' && !isSowing && (
-                      <div className="text-blue-400 font-mono animate-pulse uppercase">Your Turn</div>
+                      <div className="flex items-center gap-4">
+                          {needsPlayerInject && !isInjectMode && (
+                              <button onClick={() => setIsInjectMode(true)} className="px-4 py-2 pixel-btn-primary font-mono text-sm uppercase animate-pulse">
+                                  Inject Seeds
+                              </button>
+                          )}
+                          {isInjectMode && (
+                              <div className="text-[#d84315] font-mono animate-pulse uppercase text-sm">Select Empty Pit</div>
+                          )}
+                          {!needsPlayerInject && !isInjectMode && (
+                              <div className="text-[#d84315] font-mono animate-pulse uppercase">Your Turn</div>
+                          )}
+                      </div>
                   )}
                </div>
             </main>
             
-            <footer className="flex flex-col md:flex-row items-center gap-8 border-t border-white/10 pt-8 mt-12 mb-4">
+            <footer className="flex flex-col md:flex-row items-center gap-8  pt-8 mt-12 mb-4">
               <div className="flex-1 flex flex-col w-full h-24 justify-center">
                  {isSowing && activePlayer === 'player' ? (
                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex w-full items-center gap-6 justify-start md:justify-end">
                        <div className="flex flex-col items-end">
                           <span className="font-mono text-xs opacity-50 uppercase mb-1">Turn Chips</span>
-                          <span className="font-display text-4xl md:text-6xl text-blue-500">{turnChips}</span>
+                          <span className="font-display text-4xl md:text-6xl text-amber-500">{turnChips}</span>
                        </div>
                        <span className="font-display text-2xl md:text-4xl opacity-20 italic">X</span>
                        <div className="flex flex-col items-end">
@@ -478,10 +592,10 @@ export default function App() {
                     <div className="flex w-full items-center gap-6 justify-start md:justify-end">
                        <div className="flex flex-col items-end relative group">
                           <div className="flex items-center gap-2 mb-1">
-                             <button onClick={() => setShowScoreInfo(true)} className="text-white/50 hover:text-white transition-colors bg-white/5 hover:bg-white/10 rounded-full w-5 h-5 flex items-center justify-center text-[10px] font-bold">i</button>
+                             <button onClick={() => setShowScoreInfo(true)} className="text-[#d7ccc8] hover:text-[#271410] font-bold transition-colors bg-white/5 hover:bg-white/10 rounded-full w-5 h-5 flex items-center justify-center text-[10px] font-bold">i</button>
                              <span className="font-mono text-xs opacity-50 uppercase">Total Score</span>
                           </div>
-                          <span className="font-display text-4xl md:text-6xl text-blue-500">{blindScore.toLocaleString()}</span>
+                          <span className="font-display text-4xl md:text-6xl text-amber-500">{blindScore.toLocaleString()}</span>
                        </div>
                        <span className="font-display text-2xl md:text-4xl opacity-20 italic">/</span>
                        <div className="flex flex-col items-end">
@@ -491,7 +605,7 @@ export default function App() {
                     </div>
                  )}
               </div>
-              <div className="bg-white text-black p-4 h-24 flex flex-col justify-center items-center w-32 border-l-4 border-yellow-500 shrink-0">
+              <div className="pixel-panel-dark p-4 h-24 flex flex-col justify-center items-center w-32 border-l-4 border-yellow-500 shrink-0">
                  <span className="font-mono text-[10px] font-black tracking-widest">GOLD</span>
                  <span className="font-display text-4xl">${gold.toLocaleString()}</span>
               </div>
@@ -501,35 +615,35 @@ export default function App() {
 
         {route === 'ante_summary' && (
           <motion.div key="summary" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col items-center justify-center p-8 w-full max-w-4xl mx-auto">
-             <h2 className="text-4xl md:text-6xl font-display text-blue-500 mb-8 uppercase text-center">Blind Cleared!</h2>
+             <h2 className="text-4xl md:text-6xl font-display text-amber-500 mb-8 uppercase text-center">Blind Cleared!</h2>
              
-             <div className="w-full bg-[#111] border border-white/10 rounded overflow-hidden mb-8">
-                <div className="bg-[#1a1a1a] px-6 py-4 border-b border-white/10 flex justify-between items-center">
-                    <span className="font-mono text-white/50 uppercase">Turn History</span>
-                    <span className="font-mono text-white/50 uppercase">Target: {currentBlind?.target.toLocaleString()}</span>
+             <div className="w-full pixel-panel mb-8">
+                <div className="pixel-panel-dark px-6 py-4  flex justify-between items-center">
+                    <span className="font-mono text-[#5d4037] uppercase">Turn History</span>
+                    <span className="font-mono text-[#5d4037] uppercase">Target: {currentBlind?.target.toLocaleString()}</span>
                 </div>
-                <div className="divide-y divide-white/5">
+                <div className="divide-y divide-black/10">
                    {turnHistory.map((turn, i) => (
                        <div key={i} className="px-6 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                            <div className="flex items-center gap-4">
-                               <div className="bg-blue-500/20 text-blue-400 font-mono text-xs px-2 py-1 rounded">Turn {i + 1}</div>
+                               <div className="bg-[#5d4037]/20 text-[#5d4037] font-mono text-xs px-2 py-1 rounded font-bold">Turn {i + 1}</div>
                                <div className="font-mono text-sm">
-                                   <span className="text-white/50 uppercase">Chips: </span>
-                                   <span className="text-white">{turn.chips.toLocaleString()}</span>
+                                   <span className="text-[#5d4037] uppercase">Chips: </span>
+                                   <span className="text-[#271410] font-bold">{turn.chips.toLocaleString()}</span>
                                </div>
                                <div className="font-mono text-sm">
-                                   <span className="text-white/50 uppercase">Mult: </span>
-                                   <span className="text-rose-400">{turn.mult}x</span>
+                                   <span className="text-[#5d4037] uppercase">Mult: </span>
+                                   <span className="text-rose-700 font-bold">{turn.mult}x</span>
                                </div>
                            </div>
                            <div className="flex items-center gap-6">
                                <div className="font-mono text-sm flex flex-col md:items-end">
-                                   <span className="text-white/50 uppercase text-[10px]">Stash Bonus</span>
-                                   <span className="text-green-400">+{turn.stashBonus.toLocaleString()}</span>
+                                   <span className="text-[#5d4037] uppercase text-[10px]">Stash Bonus</span>
+                                   <span className="text-green-700 font-bold">+{turn.stashBonus.toLocaleString()}</span>
                                </div>
                                <div className="flex flex-col items-end">
-                                   <span className="text-white/30 text-[10px] font-mono tracking-tighter">({turn.chips}×{turn.mult})+{turn.stashBonus}</span>
-                                   <div className="font-display text-2xl text-blue-400 w-32 text-right">
+                                   <span className="text-[#8d6e63] text-[10px] font-mono tracking-tighter font-bold">({turn.chips}×{turn.mult})+{turn.stashBonus}</span>
+                                   <div className="font-display text-2xl text-amber-700 w-32 text-right">
                                        {turn.finalScore.toLocaleString()}
                                    </div>
                                </div>
@@ -537,13 +651,15 @@ export default function App() {
                        </div>
                    ))}
                 </div>
-                <div className="bg-[#1a1a1a] px-6 py-4 border-t border-white/10 flex justify-between items-center">
-                    <span className="font-mono text-white/50 uppercase">Total Score</span>
-                    <span className="font-display text-4xl text-blue-500">{blindScore.toLocaleString()}</span>
+                <div className="pixel-panel-dark px-6 py-4  flex justify-between items-center">
+                    <span className="font-mono text-[#d7ccc8] uppercase">Total Score</span>
+                    <span className="font-display text-4xl text-amber-400">{blindScore.toLocaleString()}</span>
                 </div>
              </div>
 
-             <button onClick={() => setRoute('shop')} className="px-10 py-5 bg-blue-600 hover:bg-blue-500 text-white rounded font-display uppercase text-2xl transition-transform hover:-translate-y-1 shadow-[0_0_20px_rgba(37,99,235,0.4)]">
+             <button onClick={() => {
+                 prepareNextBlind();
+             }} className="px-10 py-5 pixel-btn-primary font-display uppercase text-2xl transition-transform hover:-translate-y-1 shadow-[0_0_20px_rgba(37,99,235,0.4)]">
                  CONTINUE TO SHOP
              </button>
           </motion.div>
@@ -551,21 +667,20 @@ export default function App() {
 
         {route === 'shop' && (
           <motion.div key="shop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex-1 flex flex-col py-12 px-4 overflow-y-auto w-full items-center">
-             <ShopUI gold={gold} onBuyTalisman={buyTalisman} onBuyBlessing={buyBlessing} ownedTalismans={talismans} />
-             <div className="w-full max-w-4xl flex justify-end mt-8">
-                <button onClick={nextBlind} className="px-8 py-3 bg-[#1a1a1a] text-white border border-white/20 rounded font-display text-2xl uppercase hover:border-white hover:bg-white hover:text-black transition-colors">NEXT_BLIND</button>
-             </div>
+             <ShopUI gold={gold} ownedTalismans={talismans} onCheckout={handleCheckout} onNextBlind={startBlind} />
           </motion.div>
         )}
         
         {route === 'gameover' && (
           <motion.div key="gameover" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-             <h1 className="text-6xl md:text-[8rem] font-display text-rose-500 mb-6 drop-shadow-md">RUN ENDED</h1>
-             <p className="text-2xl text-white/70 font-mono mb-2 uppercase">{gameOverReason}</p>
-             <p className="text-2xl text-blue-400 font-mono mb-2 uppercase">Final Score // {score.toLocaleString()}</p>
-             <p className="text-white/30 font-mono uppercase mb-8">Ante 0{currentAnte?.ante || 8}</p>
-             <button onClick={startGame} className="px-8 py-4 bg-[#1a1a1a] border border-white/20 hover:border-white/40 text-white rounded font-display uppercase text-2xl transition-colors">
-                 TRY AGAIN
+             <h1 className={`text-6xl md:text-[8rem] font-display mb-6 drop-shadow-md ${gameOverReason.includes('Victory') || gameOverReason.includes('beat the game') ? 'text-green-500' : 'text-rose-500'}`}>
+                {gameOverReason.includes('Victory') || gameOverReason.includes('beat the game') ? 'VICTORY' : 'RUN ENDED'}
+             </h1>
+             <p className="text-2xl text-[#271410] font-bold font-mono mb-2 uppercase">{gameOverReason}</p>
+             <p className="text-2xl text-[#d84315] font-mono mb-2 uppercase">Final Score // {score.toLocaleString()}</p>
+             <p className="text-[#a1887f] font-mono uppercase mb-8">Ante 0{currentAnte?.ante || 8}</p>
+             <button onClick={startGame} className="px-8 py-4 pixel-panel-dark border border-white/20 hover:border-white/40 text-[#271410] font-bold rounded font-display uppercase text-2xl transition-colors">
+                 {gameOverReason.includes('Victory') || gameOverReason.includes('beat the game') ? 'PLAY AGAIN' : 'TRY AGAIN'}
              </button>
           </motion.div>
         )}

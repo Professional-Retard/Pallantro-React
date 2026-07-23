@@ -1,79 +1,131 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Talisman, SeedType } from '../types';
 import { TALISMANS } from '../data';
 import { motion } from 'motion/react';
-import { Pickaxe, Sparkles } from 'lucide-react';
+import { Pickaxe, ShoppingCart, Check } from 'lucide-react';
 
 export const ShopUI = ({ 
-  gold, 
-  onBuyTalisman, 
-  onBuyBlessing, 
-  ownedTalismans 
+   gold, 
+   ownedTalismans,
+   onCheckout,
+   onNextBlind
 }: { 
-  gold: number; 
-  onBuyTalisman: (t: Talisman) => void; 
-  onBuyBlessing: (type: SeedType, amount: number, cost: number) => void;
+   gold: number; 
   ownedTalismans: Talisman[];
+  onCheckout: (talismans: Talisman[], blessings: {type: SeedType, amount: number, cost: number}[]) => void;
+  onNextBlind: () => void;
 }) => {
   const availableTalismans = TALISMANS.filter(t => !ownedTalismans.some(ot => ot.id === t.id));
+  
+  const [selectedTalismans, setSelectedTalismans] = useState<Talisman[]>([]);
+  const [selectedBlessings, setSelectedBlessings] = useState<{type: SeedType, amount: number, cost: number}[]>([]);
+  
+  const totalCost = selectedTalismans.reduce((sum, t) => sum + t.cost, 0) + 
+                    selectedBlessings.reduce((sum, b) => sum + b.cost, 0);
+  const remainingGold = gold - totalCost;
+
+  const toggleTalisman = (t: Talisman) => {
+      if (selectedTalismans.some(st => st.id === t.id)) {
+          setSelectedTalismans(selectedTalismans.filter(st => st.id !== t.id));
+      } else {
+          if (remainingGold >= t.cost && ownedTalismans.length + selectedTalismans.length < 5) {
+              setSelectedTalismans([...selectedTalismans, t]);
+          }
+      }
+  };
+
+  const toggleBlessing = (type: SeedType, amount: number, cost: number) => {
+      const existing = selectedBlessings.findIndex(b => b.type === type);
+      if (existing !== -1) {
+          const next = [...selectedBlessings];
+          next.splice(existing, 1);
+          setSelectedBlessings(next);
+      } else {
+          if (remainingGold >= cost) {
+              setSelectedBlessings([...selectedBlessings, { type, amount, cost }]);
+          }
+      }
+  };
+
+  const isTalismanSelected = (id: string) => selectedTalismans.some(t => t.id === id);
+  const isBlessingSelected = (type: SeedType) => selectedBlessings.some(b => b.type === type);
+
+  const handleCheckout = () => {
+      onCheckout(selectedTalismans, selectedBlessings);
+      onNextBlind();
+  };
 
   return (
-    <div className="w-full max-w-4xl mx-auto p-8 border-[4px] border-[#1a1a1a] rounded-[20px] bg-gradient-to-br from-[#0f0f0f] to-[#080808] shadow-2xl flex flex-col gap-8">
-      <div className="flex justify-between items-center border-b-[4px] border-[#1a1a1a] pb-6">
-         <h2 className="text-4xl font-display text-white uppercase tracking-[0.02em] flex items-center gap-3"><Pickaxe className="text-blue-500" size={32} /> ANGADI_SHOP</h2>
-         <div className="bg-white text-black px-4 py-2 flex gap-4 items-center">
-             <span className="font-mono text-[10px] font-black tracking-widest">GOLD</span>
-             <span className="font-display text-3xl">${gold}</span>
+    <div className="w-full max-w-4xl mx-auto p-8 pixel-panel flex flex-col gap-8 relative">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center border-b-4 border-[#3e2723] pb-6 gap-4">
+         <h2 className="text-4xl font-display text-[#f5e6d3] uppercase tracking-[0.02em] flex items-center gap-3"><Pickaxe className="text-[#f5e6d3]" size={32} /> ANGADI_SHOP</h2>
+         <div className="flex gap-4 items-center flex-wrap">
+             <div className="pixel-panel-dark text-[#d7ccc8] px-4 py-2 flex gap-4 items-center rounded">
+                 <span className="font-mono text-[10px] font-black tracking-widest">TOTAL COST</span>
+                 <span className="font-display text-3xl text-rose-400">-${totalCost}</span>
+             </div>
+             <div className="pixel-panel px-4 py-2 flex gap-4 items-center rounded">
+                 <span className="font-mono text-[10px] font-black tracking-widest">REMAINING GOLD</span>
+                 <span className="font-display text-3xl">${remainingGold}</span>
+             </div>
          </div>
       </div>
 
       <div className="flex flex-col gap-6">
-        <h3 className="text-lg font-mono text-white/50 uppercase tracking-widest">Talismans // Max 05</h3>
+        <h3 className="text-lg font-mono text-[#d7ccc8] uppercase tracking-widest">Talismans // Max 05</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-           {availableTalismans.map(t => (
-             <button 
-               key={t.id} 
-               disabled={gold < t.cost || ownedTalismans.length >= 5}
-               onClick={() => onBuyTalisman(t)}
-               className="flex flex-col p-4 bg-[#111] border-[2px] border-white/10 hover:border-blue-500 disabled:opacity-50 disabled:hover:border-white/10 text-left transition-colors rounded-sm group"
-             >
-               <div className="flex justify-between items-start w-full mb-4">
-                 <span className="font-display text-2xl text-white group-hover:text-blue-400 leading-none">{t.name.split(' ')[0]}</span>
-                 <span className="font-mono text-xl text-yellow-500">${t.cost}</span>
-               </div>
-               <span className="text-xs font-mono text-white/60">{t.description}</span>
-             </button>
-           ))}
+           {availableTalismans.map(t => {
+             const selected = isTalismanSelected(t.id);
+             const canAfford = remainingGold >= t.cost || selected;
+             const canHold = ownedTalismans.length + selectedTalismans.length < 5 || selected;
+             return (
+                 <button
+                    key={t.id}
+                    disabled={!canAfford || !canHold}
+                   onClick={() => toggleTalisman(t)}
+                   className={`flex flex-col p-4 transition-colors group relative ${selected ? 'pixel-panel-dark border-green-500' : 'pixel-panel-dark hover:border-amber-400'} disabled:opacity-50 text-left`}
+                 >
+                   {selected && <div className="absolute -top-3 -right-3 pixel-panel p-1 rounded-full"><Check size={16} /></div>}
+                   <div className="flex justify-between items-start w-full mb-4">
+                     <span className={`font-display text-2xl leading-none ${selected ? 'text-green-400' : 'text-[#f5e6d3] group-hover:text-amber-400'}`}>{t.name.split(' ')[0]}</span>
+                     <span className="font-mono text-xl text-yellow-500">${t.cost}</span>
+                   </div>
+                   <span className="text-xs font-mono text-[#d7ccc8]">{t.description}</span>
+                 </button>
+             );
+           })}
         </div>
       </div>
 
-      <div className="flex flex-col gap-6 pt-4 border-t-[4px] border-[#1a1a1a]">
-        <h3 className="text-lg font-mono text-white/50 uppercase tracking-widest">Seed Alchemy // Blessings</h3>
+      <div className="flex flex-col gap-6 pt-4 border-t-4 border-[#3e2723]">
+        <h3 className="text-lg font-mono text-[#d7ccc8] uppercase tracking-widest">Seed Alchemy // Blessings</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-             <button disabled={gold < 15} onClick={() => onBuyBlessing('palingu', 3, 15)} className="flex flex-col p-4 bg-[#111] border-[2px] border-white/10 hover:border-blue-400 disabled:opacity-50 text-left rounded-sm group">
-               <div className="flex justify-between items-start w-full mb-4">
-                 <span className="font-display text-2xl text-blue-300 group-hover:text-white leading-none">PALINGU</span>
-                 <span className="font-mono text-xl text-yellow-500">${15}</span>
-               </div>
-               <span className="text-xs font-mono text-white/60">Mutates 3 random normal seeds into Glass. (x2 Mult)</span>
-             </button>
-             
-             <button disabled={gold < 20} onClick={() => onBuyBlessing('irumbu', 2, 20)} className="flex flex-col p-4 bg-[#111] border-[2px] border-white/10 hover:border-white/40 disabled:opacity-50 text-left rounded-sm group">
-               <div className="flex justify-between items-start w-full mb-4">
-                 <span className="font-display text-2xl text-white/70 group-hover:text-white leading-none">IRUMBU</span>
-                 <span className="font-mono text-xl text-yellow-500">${20}</span>
-               </div>
-               <span className="text-xs font-mono text-white/60">Mutates 2 random normal seeds into Steel. (+50 Chips resting)</span>
-             </button>
-
-             <button disabled={gold < 25} onClick={() => onBuyBlessing('thangam', 1, 25)} className="flex flex-col p-4 bg-[#111] border-[2px] border-white/10 hover:border-yellow-400 disabled:opacity-50 text-left rounded-sm group">
-               <div className="flex justify-between items-start w-full mb-4">
-                 <span className="font-display text-2xl text-yellow-500 group-hover:text-white leading-none">THANGAM</span>
-                 <span className="font-mono text-xl text-yellow-500">${25}</span>
-               </div>
-               <span className="text-xs font-mono text-white/60">Mutates 1 random normal seed into Gold. (+1 Gold on Kasi pass)</span>
-             </button>
+             {[
+                 { type: 'palingu' as SeedType, name: 'PALINGU', amount: 3, cost: 15, desc: 'Mutates 3 random normal seeds into Glass. (x2 Mult)', color: 'blue-300' },
+                 { type: 'irumbu' as SeedType, name: 'IRUMBU', amount: 2, cost: 20, desc: 'Mutates 2 random normal seeds into Steel. (+50 Chips resting)', color: 'white/70' },
+                 { type: 'thangam' as SeedType, name: 'THANGAM', amount: 1, cost: 25, desc: 'Mutates 1 random normal seed into Gold. (+1 Gold on Kasi pass)', color: 'yellow-500' }
+             ].map(b => {
+                 const selected = isBlessingSelected(b.type);
+                 const canAfford = remainingGold >= b.cost || selected;
+                 return (
+                     <button key={b.type} disabled={!canAfford} onClick={() => toggleBlessing(b.type, b.amount, b.cost)} className={`flex flex-col p-4 transition-colors group relative ${selected ? 'pixel-panel-dark border-green-500' : 'pixel-panel-dark hover:border-amber-400'} disabled:opacity-50 text-left`}>
+                       {selected && <div className="absolute -top-3 -right-3 pixel-panel p-1 rounded-full"><Check size={16} /></div>}
+                       <div className="flex justify-between items-start w-full mb-4">
+                         <span className={`font-display text-2xl leading-none ${selected ? 'text-green-400' : `text-${b.color} group-hover:text-[#f5e6d3]`}`}>{b.name}</span>
+                         <span className="font-mono text-xl text-yellow-500">${b.cost}</span>
+                       </div>
+                       <span className="text-xs font-mono text-[#d7ccc8]">{b.desc}</span>
+                     </button>
+                 );
+             })}
         </div>
+      </div>
+
+      <div className="w-full flex justify-end mt-4 pt-8 border-t-4 border-[#3e2723]">
+         <button onClick={handleCheckout} className="flex items-center gap-4 px-10 py-4 pixel-btn-primary text-[#f5e6d3] rounded font-display text-2xl uppercase  transition-transform hover:-translate-y-1 shadow-[0_0_20px_rgba(37,99,235,0.4)]">
+            <ShoppingCart size={24} /> 
+            {totalCost > 0 ? `CHECKOUT & NEXT BLIND` : `NEXT BLIND`}
+         </button>
       </div>
     </div>
   );
