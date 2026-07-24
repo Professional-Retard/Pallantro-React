@@ -64,7 +64,9 @@ const Pit = ({ pit, onClick, isSowing, isInjectMode, gameMode }: { pit: PitType,
       )}
       {!pit.isRubbish && pit.isKasi && (
          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none z-30 drop-shadow-md">
-            <span className={`font-display text-[8px] md:text-[10px] uppercase px-2 py-1 pixel-panel opacity-30 backdrop-blur-sm ${
+            <span className={`font-display text-[8px] md:text-[10px] uppercase px-2 py-1 pixel-panel backdrop-blur-sm ${
+               pit.claimedBy ? 'opacity-100' : 'opacity-30'
+            } ${
                pit.claimedBy === 'player' ? 'text-blue-600' :
                pit.claimedBy === 'enemy' ? 'text-rose-600' :
                pit.claimedBy === 'both' ? 'text-purple-600' :

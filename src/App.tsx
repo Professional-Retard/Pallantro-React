@@ -6,10 +6,10 @@ import { ShopUI } from './components/Shop';
 import { Pit, Seed, Talisman, SeedType } from './types';
 import { ANTES } from './data';
 import { motion, AnimatePresence } from 'motion/react';
-import { initAudio } from './engine/audio';
+import { initAudio, toggleMute, isMuted } from './engine/audio';
 import { HelpModal } from './components/HelpModal';
 import { Cutscene } from './components/Cutscene';
-import { HelpCircle, LogOut } from 'lucide-react';
+import { HelpCircle, LogOut, Volume2, VolumeX } from 'lucide-react';
 import { CoinIcon } from './components/CoinIcon';
 
 const TossingShell = ({ faceUp, className = "" }: { faceUp: boolean, className?: string }) => (
@@ -22,6 +22,7 @@ const TossingShell = ({ faceUp, className = "" }: { faceUp: boolean, className?:
 
 export default function App() {
   const [route, setRoute] = useState<'menu'|'game'|'shop'|'gameover'|'ante_summary'|'cutscene'>('menu');
+  const [muted, setMuted] = useState(isMuted());
   const [gameMode, setGameMode] = useState<'pallantro'|'classic'>('pallantro');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   
@@ -414,9 +415,12 @@ export default function App() {
         {route === 'menu' && (
           <motion.div key="menu" exit={{ opacity: 0 }} className="flex-1 flex flex-col items-center justify-center relative p-8">
              <div className="absolute inset-0 bg-[#5c3a21] z-0"></div>
-             <div className="absolute top-8 right-8 z-20">
-                <button onClick={() => setIsHelpOpen(true)} className="flex items-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
+             <div className="absolute top-8 right-8 z-20 flex flex-col gap-2">
+                <button onClick={() => setIsHelpOpen(true)} className="flex items-center justify-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
                   <HelpCircle className="w-4 h-4" /> How to Play
+                </button>
+                <button onClick={() => setMuted(toggleMute())} className="flex items-center justify-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
+                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />} {muted ? 'Unmute' : 'Mute'} SFX
                 </button>
              </div>
              <div className="z-10 flex flex-col items-center gap-6">

@@ -1,12 +1,20 @@
 let audioCtx: AudioContext | null = null;
+let muted = false;
 
 export const initAudio = () => {
     if (!audioCtx) audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
 }
 
+export const toggleMute = () => {
+    muted = !muted;
+    return muted;
+}
+
+export const isMuted = () => muted;
+
 export const playClack = (pitchStep: number = 0) => {
-    if (!audioCtx) return;
+    if (!audioCtx || muted) return;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     const baseFreq = 300;
@@ -26,7 +34,7 @@ export const playClack = (pitchStep: number = 0) => {
 }
 
 export const playCapture = () => {
-    if (!audioCtx) return;
+    if (!audioCtx || muted) return;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'square';
@@ -43,7 +51,7 @@ export const playCapture = () => {
 }
 
 export const playPasu = () => {
-    if (!audioCtx) return;
+    if (!audioCtx || muted) return;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'triangle';
