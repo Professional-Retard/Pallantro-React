@@ -20,7 +20,7 @@ const CowryShell: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-const Pit = ({ pit, onClick, isSowing, isInjectMode }: { pit: PitType, onClick: () => void, isSowing: boolean, isInjectMode?: boolean, key?: React.Key }) => {
+const Pit = ({ pit, onClick, isSowing, isInjectMode, gameMode }: { pit: PitType, onClick: () => void, isSowing: boolean, isInjectMode?: boolean, gameMode?: 'pallantro'|'classic', key?: React.Key }) => {
   const [burst, setBurst] = useState(false);
   
   useEffect(() => {
@@ -64,13 +64,13 @@ const Pit = ({ pit, onClick, isSowing, isInjectMode }: { pit: PitType, onClick: 
       )}
       {!pit.isRubbish && pit.isKasi && (
          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none z-30 drop-shadow-md">
-            <span className={`font-display text-[8px] md:text-[10px] uppercase px-2 py-1 pixel-panel ${
+            <span className={`font-display text-[8px] md:text-[10px] uppercase px-2 py-1 pixel-panel opacity-30 backdrop-blur-sm ${
                pit.claimedBy === 'player' ? 'text-blue-600' :
                pit.claimedBy === 'enemy' ? 'text-rose-600' :
                pit.claimedBy === 'both' ? 'text-purple-600' :
-               'text-yellow-600 absolute top-[-60px]'
+               'text-yellow-600'
             }`}>
-               {pit.claimedBy === 'both' ? 'SPLIT!' : pit.claimedBy === 'player' ? 'PLAYER!' : pit.claimedBy === 'enemy' ? 'GRANDPA!' : 'KASI'}
+               {pit.claimedBy === 'both' ? 'SPLIT!' : pit.claimedBy === 'player' ? 'PLAYER!' : pit.claimedBy === 'enemy' ? (gameMode === 'classic' ? 'GRANDMA!' : 'GRANDPA!') : 'KASI'}
             </span>
          </div>
       )}
@@ -84,7 +84,7 @@ const Pit = ({ pit, onClick, isSowing, isInjectMode }: { pit: PitType, onClick: 
   );
 };
 
-export const Board = ({ pits, isSowing, onPitClick, onPasuTap, isInjectMode }: { pits: PitType[], isSowing: boolean, onPitClick: (i: number) => void, onPasuTap: (i: number) => void, isInjectMode?: boolean }) => {
+export const Board = ({ pits, isSowing, onPitClick, onPasuTap, isInjectMode, gameMode }: { pits: PitType[], isSowing: boolean, onPitClick: (i: number) => void, onPasuTap: (i: number) => void, isInjectMode?: boolean, gameMode?: 'pallantro'|'classic' }) => {
    const topRow = pits.slice(7, 14).reverse();
    const bottomRow = pits.slice(0, 7);
 
@@ -92,12 +92,12 @@ export const Board = ({ pits, isSowing, onPitClick, onPasuTap, isInjectMode }: {
      <div className="flex flex-col gap-6 sm:gap-10 w-full max-w-[1024px] mx-auto items-center justify-center py-8">
         <div className="flex gap-2 sm:gap-3 w-full justify-center relative px-2">
             {topRow.map(pit => (
-               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
+               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
             ))}
         </div>
         <div className="flex gap-2 sm:gap-3 w-full justify-center relative px-2">
             {bottomRow.map(pit => (
-               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
+               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
             ))}
         </div>
      </div>

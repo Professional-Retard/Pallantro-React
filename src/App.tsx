@@ -8,6 +8,7 @@ import { ANTES } from './data';
 import { motion, AnimatePresence } from 'motion/react';
 import { initAudio } from './engine/audio';
 import { HelpModal } from './components/HelpModal';
+import { Cutscene } from './components/Cutscene';
 import { HelpCircle, LogOut } from 'lucide-react';
 import { CoinIcon } from './components/CoinIcon';
 
@@ -20,7 +21,7 @@ const TossingShell = ({ faceUp, className = "" }: { faceUp: boolean, className?:
 );
 
 export default function App() {
-  const [route, setRoute] = useState<'menu'|'game'|'shop'|'gameover'|'ante_summary'>('menu');
+  const [route, setRoute] = useState<'menu'|'game'|'shop'|'gameover'|'ante_summary'|'cutscene'>('menu');
   const [gameMode, setGameMode] = useState<'pallantro'|'classic'>('pallantro');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   
@@ -214,12 +215,12 @@ export default function App() {
              if (currentPStash.length < 12) {
                  setGameOverReason('Bankrupt! You ran out of seeds.');
                  setRoute('gameover');
-                 return;
+                 return false;
              }
              if (currentEStash.length < 12) {
                  setGameOverReason(gameMode === 'classic' ? 'Victory! The opponent ran out of seeds.' : 'Victory! The opponent ran out of seeds.');
                  setRoute('gameover');
-                 return;
+                 return false;
              }
 
              setTransitionPhase('refilling');
@@ -268,6 +269,7 @@ export default function App() {
                      setTossPhase('done');
                  }, 2500);
              }
+             return true;
   };
 
   const pitsRef = React.useRef(pits);
@@ -358,8 +360,8 @@ export default function App() {
          setTransitionPhase('collecting');
          
          const doTransition = async () => {
-             await triggerReshuffle();
-             if (playerStashRef.current.length >= 12 && enemyStashRef.current.length >= 12) {
+             const success = await triggerReshuffle();
+             if (success) {
                  setAnteIdx(nextAnteIdx);
                  setBlindIdx(nextBlindIdx);
                  setBlindScore(0);
@@ -403,6 +405,12 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col font-sans selection:bg-amber-900 overflow-hidden relative">
       <AnimatePresence mode="wait">
+        {route === 'cutscene' && (
+          <motion.div key="cutscene" exit={{ opacity: 0 }} className="absolute inset-0 z-50">
+             <Cutscene onClose={() => setRoute('menu')} />
+          </motion.div>
+        )}
+        
         {route === 'menu' && (
           <motion.div key="menu" exit={{ opacity: 0 }} className="flex-1 flex flex-col items-center justify-center relative p-8">
              <div className="absolute inset-0 bg-[#5c3a21] z-0"></div>
@@ -419,6 +427,11 @@ export default function App() {
                   </button>
                   <button onClick={() => startGame('pallantro')} className="px-8 py-4 pixel-btn-primary font-display uppercase tracking-wider text-2xl shadow-[0_0_20px_rgba(37,99,235,0.4)] transition-transform hover:-translate-y-1">
                      PALLANTRO
+                  </button>
+                </div>
+                <div className="flex justify-center mt-2">
+                  <button onClick={() => setRoute('cutscene')} className="px-6 py-2 pixel-btn font-display uppercase tracking-wider text-xl transition-transform hover:-translate-y-1 bg-amber-700/80 hover:bg-amber-600 text-amber-100 border-amber-900">
+                     CUTSCENE
                   </button>
                 </div>
              </div>
@@ -597,7 +610,7 @@ export default function App() {
                  </div>
                </div>
 
-               <Board pits={pits} isSowing={isSowing} isInjectMode={isInjectMode} onPitClick={(id) => {
+               <Board pits={pits} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} onPitClick={(id) => {
                    if (activePlayer === 'player' && tossPhase === 'done' && !isSowing) {
                        const pit = pitsRef.current[id];
                        if (isInjectMode) {
