@@ -102,11 +102,11 @@ export const useSowEngine = (
       setHandSize(hand.length);
       
       if (!isEnemy && turnRef.current.talismans.includes('t_kalasam') && startIndex % 2 !== 0) {
-          turnRef.current.chips += 50;
+          turnRef.current.chips += 100;
       }
 
       if (!isEnemy && turnRef.current.talismans.includes('t_mystery')) {
-          turnRef.current.mult += Math.floor(Math.random() * 10) + 1; // 1 to 10 extra mult
+          turnRef.current.mult += Math.floor(Math.random() * 11) + 5; // 1 to 10 extra mult
       }
 
       let currIdx = startIndex;
@@ -124,7 +124,7 @@ export const useSowEngine = (
               const tappedId = turnRef.current.pasuTaps.shift()!;
               if (!isEnemy) {
                   turnRef.current.mult *= 1.5;
-                  if (turnRef.current.talismans.includes('t_aayar')) turnRef.current.mult += 1;
+                  if (turnRef.current.talismans.includes('t_aayar')) turnRef.current.mult += 2;
               }
           }
 
@@ -137,14 +137,14 @@ export const useSowEngine = (
 
           let currentSeeds = [...localPits[currIdx].seeds, droppedSeed];
 
-          let dropChips = (currIdx >= 7 && currIdx <= 13) && turnRef.current.talismans.includes('t_saaral') ? 25 : 10;
+          let dropChips = (currIdx >= 7 && currIdx <= 13) && turnRef.current.talismans.includes('t_saaral') ? 30 : 10;
           
           if (!isEnemy && droppedSeed.type === 'palingu') {
-              turnRef.current.mult *= 2;
+              turnRef.current.mult += 3;
           }
 
           if (!isEnemy && droppedSeed.type === 'thangam' && localPits[currIdx].isKasi) {
-              addGold(1);
+              addGold(3);
           }
 
           if (!isEnemy) turnRef.current.chips += dropChips;
@@ -190,7 +190,7 @@ export const useSowEngine = (
                       playCapture();
                       
                       if (!isEnemy) {
-                          if (turnRef.current.talismans.includes('t_kasi_greed')) turnRef.current.mult *= 3;
+                          if (turnRef.current.talismans.includes('t_kasi_greed')) turnRef.current.mult *= 5;
                           turnRef.current.chips += 500;
                           setPermanentMult(m => m + 1);
                       } else {
@@ -215,7 +215,7 @@ export const useSowEngine = (
                               turnRef.current.capturedSeeds += captured.length;
                               let chipReward = captured.length * 50;
                               if (turnRef.current.talismans.includes('t_thief') && capturePit >= 7 && capturePit <= 13) {
-                                  chipReward += captured.length * 100;
+                                  chipReward += captured.length * 250;
                               }
                               turnRef.current.chips += chipReward;
                               turnRef.current.mult += captured.length;
@@ -246,7 +246,7 @@ export const useSowEngine = (
           p.pasuActive = false; 
           if (!isEnemy) {
               for(let s of p.seeds) {
-                  if (s.type === 'irumbu') turnRef.current.chips += 50;
+                  if (s.type === 'irumbu') turnRef.current.chips += 100;
               }
           }
       }
@@ -258,7 +258,7 @@ export const useSowEngine = (
           setTurnMult(turnRef.current.mult);
           
           let stashBonus = (playerStash.length + turnRef.current.capturedSeeds) * 5;
-          if (turnRef.current.talismans.includes('t_kuberan')) stashBonus *= 3;
+          if (turnRef.current.talismans.includes('t_kuberan')) stashBonus *= 4;
           
           const calculatedChips = turnRef.current.chips;
           const calculatedMult = turnRef.current.mult + permanentMult;

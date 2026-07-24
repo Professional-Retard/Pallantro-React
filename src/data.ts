@@ -1,13 +1,13 @@
 import { Ante, Talisman } from './types';
 
 export const TALISMANS: Talisman[] = [
-  { id: 't_aayar', name: 'Aayar (The Herder)', tier: 'common', description: '+1 Mult when tapping a Pasu.', cost: 10 },
-  { id: 't_kalasam', name: 'Kalasam (Brass Pot)', tier: 'common', description: '+50 Chips on initial Sow from odd-numbered pit.', cost: 10 },
-  { id: 't_thief', name: 'Kallan (Thief)', tier: 'uncommon', description: 'Capturing seeds from the Enemy side gives +200 chips per seed.', cost: 15 },
-  { id: 't_saaral', name: 'Saaral (The Drizzle)', tier: 'uncommon', description: 'Top row drops grant +25 Chips instead of +10.', cost: 15 },
-  { id: 't_kuberan', name: 'Kuberan (Hoarder)', tier: 'rare', description: 'Personal stash contributes x3 to score after each turn.', cost: 20 },
-  { id: 't_kasi_greed', name: 'Kasi Greed (Banker)', tier: 'rare', description: 'x3 Mult when claiming Kasi. Enemy steals 10% of stash if they claim it.', cost: 25 },
-  { id: 't_mystery', name: 'Mystery (???)', tier: 'mystery', description: 'Grants a random powerful effect for this Ante.', cost: 20 }
+  { id: 't_aayar', name: 'Cowherd (ஆயர்)', tier: 'common', description: '+2 Mult when tapping a Pasu.', cost: 10 },
+  { id: 't_kalasam', name: 'Kumbh (கலசம்)', tier: 'common', description: '+100 Chips on initial Sow from odd-numbered pit.', cost: 10 },
+  { id: 't_thief', name: 'Thief (கள்ளன்)', tier: 'uncommon', description: 'Capturing seeds from the Enemy side gives +300 chips per seed.', cost: 15 },
+  { id: 't_saaral', name: 'Drizzle (சாரல்)', tier: 'uncommon', description: 'Top row drops grant +30 Chips instead of +10.', cost: 15 },
+  { id: 't_kuberan', name: 'Kuberan (குபேரன்)', tier: 'rare', description: 'Personal stash contributes x4 to score after each turn.', cost: 25 },
+  { id: 't_kasi_greed', name: 'Kasi (காசி)', tier: 'rare', description: 'x5 Mult when claiming Kasi. Enemy steals 10% of stash if they claim it.', cost: 25 },
+  { id: 't_mystery', name: '?', tier: 'mystery', description: 'Grants +5 to +15 extra Mult on each initial sow.', cost: 20 }
 ];
 
 export const ANTES: Ante[] = [

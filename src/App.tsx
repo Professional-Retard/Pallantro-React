@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { initAudio } from './engine/audio';
 import { HelpModal } from './components/HelpModal';
 import { HelpCircle } from 'lucide-react';
+import { CoinIcon } from './components/CoinIcon';
 
 const TossingShell = ({ faceUp, className = "" }: { faceUp: boolean, className?: string }) => (
   <svg width="48" height="64" viewBox="0 0 12 16" className={`${className} text-[#f5e6d3] drop-shadow-[0px_4px_0_rgba(0,0,0,0.5)]`} style={{ shapeRendering: 'crispEdges' }}>
@@ -607,7 +608,7 @@ export default function App() {
               </div>
               <div className="pixel-panel-dark p-4 h-24 flex flex-col justify-center items-center w-32 border-l-4 border-yellow-500 shrink-0">
                  <span className="font-mono text-[10px] font-black tracking-widest">GOLD</span>
-                 <span className="font-display text-4xl">${gold.toLocaleString()}</span>
+                 <span className="font-display text-4xl flex items-center gap-2"><CoinIcon className="w-8 h-8" /> {gold.toLocaleString()}</span>
               </div>
             </footer>
           </motion.div>
