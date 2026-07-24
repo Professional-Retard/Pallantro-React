@@ -4,6 +4,7 @@ import { TALISMANS } from '../data';
 import { motion } from 'motion/react';
 import { Pickaxe, ShoppingCart, Check } from 'lucide-react';
 import { CoinIcon } from './CoinIcon';
+import { TalismanArt } from './TalismanArts';
 
 export const ShopUI = ({ 
    gold, 
@@ -84,14 +85,19 @@ export const ShopUI = ({
                     key={t.id}
                     disabled={!canAfford || !canHold}
                    onClick={() => toggleTalisman(t)}
-                   className={`flex flex-col p-4 transition-colors group relative ${selected ? 'pixel-panel-dark border-green-500' : 'pixel-panel-dark hover:border-amber-400'} disabled:opacity-50 text-left`}
+                   className={`flex flex-col h-full p-4 transition-colors group relative ${selected ? 'pixel-panel-dark border-green-500' : 'pixel-panel-dark hover:border-amber-400'} disabled:opacity-50 text-left`}
                  >
                    {selected && <div className="absolute -top-3 -right-3 pixel-panel p-1 rounded-full"><Check size={16} /></div>}
                    <div className="flex justify-between items-start w-full mb-4 gap-2">
                      <span className={`font-display text-2xl leading-none ${selected ? 'text-green-400' : 'text-[#f5e6d3] group-hover:text-amber-400'}`}>{t.name}</span>
                      <span className="font-mono text-xl text-yellow-500 flex items-center gap-2"><CoinIcon /> {t.cost}</span>
                    </div>
-                   <span className="text-xs font-mono text-[#d7ccc8]">{t.description}</span>
+                   <span className="text-xs font-mono text-[#d7ccc8] mb-4">{t.description}</span>
+                   {t.id !== 't_mystery' && (
+                     <div className="w-full flex justify-center mt-auto">
+                        <TalismanArt id={t.id} className="w-16 h-16 opacity-80 group-hover:opacity-100 transition-opacity" />
+                     </div>
+                   )}
                  </button>
              );
            })}

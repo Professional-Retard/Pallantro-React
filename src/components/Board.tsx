@@ -12,7 +12,7 @@ const SEED_COLORS: any = {
   thangam: 'text-yellow-400'
 };
 
-const CowryShell = ({ className }: { className: string }) => (
+const CowryShell: React.FC<{ className?: string }> = ({ className }) => (
   <svg width="12" height="16" viewBox="0 0 12 16" className={`${className} drop-shadow-[1px_1px_0_rgba(0,0,0,0.5)]`} style={{ shapeRendering: 'crispEdges' }}>
      <path fill="#000" d="M4 0h4v2h2v2h2v8h-2v2H8v2H4v-2H2v-2H0V4h2V2h2V0z"/>
      <path fill="currentColor" d="M4 2h4v2h2v8H8v2H4v-2H2V4h2V2z"/>
@@ -70,7 +70,7 @@ const Pit = ({ pit, onClick, isSowing, isInjectMode }: { pit: PitType, onClick: 
                pit.claimedBy === 'both' ? 'text-purple-600' :
                'text-yellow-600 absolute top-[-60px]'
             }`}>
-               {pit.claimedBy === 'both' ? 'SPLIT!' : pit.claimedBy === 'player' ? 'PLAYER!' : pit.claimedBy === 'enemy' ? 'ENEMY!' : 'KASI'}
+               {pit.claimedBy === 'both' ? 'SPLIT!' : pit.claimedBy === 'player' ? 'PLAYER!' : pit.claimedBy === 'enemy' ? 'GRANDPA!' : 'KASI'}
             </span>
          </div>
       )}
