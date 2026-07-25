@@ -56,6 +56,8 @@ export default function App() {
   React.useEffect(() => { enemyStashRef.current = enemyStash; }, [enemyStash]);
 
   const startGame = (mode: 'pallantro' | 'classic' = 'pallantro') => {
+    abortSow();
+    setTransitionPhase('none');
     setGameMode(mode);
     initAudio();
     setPits(generateInitialPits());
@@ -70,6 +72,7 @@ export default function App() {
     setBlindScore(0);
     setSowsLeft(4);
     setTurnHistory([]);
+    setIsInjectMode(false);
     if (mode === 'classic') {
         // inline startBlind logic since startBlind isn't hoisted
         setTossPhase('tossing');
@@ -133,7 +136,7 @@ export default function App() {
      }
   };
 
-  const { runSow, isSowing, turnChips, turnMult, handSize, handlePasuTap } = useSowEngine(
+  const { runSow, isSowing, turnChips, turnMult, handSize, handlePasuTap, abortSow } = useSowEngine(
       pits, setPits, 
       stash, setStash,
       enemyStash, setEnemyStash,
@@ -149,6 +152,7 @@ export default function App() {
   const needsEnemyInject = validEnemyMoves === 0 && activePlayer === 'enemy' && tossPhase === 'done' && !isSowing && transitionPhase === 'none';
 
   useEffect(() => {
+     if (route !== 'game') return;
      if (gameMode === 'classic') {
          if ((needsPlayerInject || needsEnemyInject) && transitionPhase === 'none') {
              triggerReshuffle();
@@ -159,7 +163,7 @@ export default function App() {
              setTimeout(() => setRoute('gameover'), 1000);
          }
      }
-  }, [needsPlayerInject, needsEnemyInject, stash.length, gameMode, transitionPhase]);
+  }, [needsPlayerInject, needsEnemyInject, stash.length, gameMode, transitionPhase, route]);
 
   useEffect(() => {
       if (!needsPlayerInject || gameMode === 'classic') setIsInjectMode(false);
