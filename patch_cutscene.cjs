@@ -1,148 +1,50 @@
 const fs = require('fs');
 let code = fs.readFileSync('src/components/Cutscene.tsx', 'utf8');
 
-const targetContent = `            <div className="w-full max-w-4xl flex flex-col items-center max-h-screen">
-                <div className="w-full max-w-lg aspect-square mb-8 relative pixel-panel border-8 border-[#3e2723] bg-[#3e2723] rounded-sm shadow-2xl flex items-center justify-center overflow-hidden shrink-0">
-                    <AnimatePresence mode="wait">
-                        <motion.img 
-                            key={slide.character}
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 1.05 }}
-                            transition={{ duration: 0.3 }}
-                            src={slide.character === 'grandma' ? "/grandma.png" : "/grandpa.png"} 
-                            alt={slide.character} 
-                            className="w-full h-full object-cover" 
-                            style={{ imageRendering: 'pixelated' }} 
-                        />
-                    </AnimatePresence>
-                </div>
-                
-                <div className="w-full relative px-12 md:px-20 shrink-0 mb-8 min-h-[160px] flex items-center">
-                    <AnimatePresence mode="wait">
-                        <motion.div 
-                            key={currentSlide}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            transition={{ duration: 0.2 }}
-                            className="w-full text-center"
-                        >
-                            <p className="font-display text-2xl md:text-3xl lg:text-4xl leading-tight text-[#f5e6d3] drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">
+// Slide 2
+code = code.replace(
+  `"The objective is to collect more seeds than me in your personal Stash. A game consists of a series of turns, followed by a reshuffling phase. The game ends when one of us cannot fill a single pit during reshuffling."`,
+  `"The objective is to bankrupt me. A game consists of a series of turns, followed by a reshuffling phase. The game ends when one of us cannot fill a single pit during reshuffling."`
+);
+
+// Slide 4
+code = code.replace(
+  `"On your turn, choose any non-empty pit on your side. All seeds are picked up and distributed one by one in a clockwise direction. If your last seed lands in a non-empty pit, pick up all seeds in that pit and continue sowing!"`,
+  `"On your turn, choose any non-empty pit on your side. All seeds are picked up and distributed one by one in an anti-clockwise direction. If the last seed lands on a pit whose next pit is non-empty, the next pit's seeds are picked up and you continue sowing!"`
+);
+
+// Slide 5
+code = code.replace(
+  `"If your last seed lands in an empty pit, check the pit directly opposite to it on my side. If the opposite pit contains seeds, you capture all of them! Captured seeds go directly to your personal Stash."`,
+  `"If the last seed lands on a pit whose next pit is empty, capture all of the seeds on the pit which comes after this empty pit. Captured seeds go directly to your personal Stash."`
+);
+
+// Slide 6
+code = code.replace(
+  `"Seeds dropped into a Kasi pit can never be picked up to continue a sowing chain. If you're the first to drop a seed into an empty Kasi pit, you claim it! During reshuffling, seeds in a claimed Kasi pit go to that player's Stash."`,
+  `"Seeds dropped into a Kasi pit can never be picked up to continue a sowing chain. If the last seed is dropped on a pit whose next pit is empty and the one after this empty pit is a Kasi, you can claim it! During reshuffling, seeds in a claimed Kasi pit go to that player's Stash."`
+);
+
+// Slide 7
+code = code.replace(
+  `"If a pit accumulates exactly 4 seeds during a turn, it becomes a Pasu (Cow). Pasu pits belong to whoever formed them. If your last seed lands in an active Pasu pit owned by me, you steal it!"`,
+  `"If a pit accumulates exactly 4 seeds during a turn, it becomes a Pasu (Cow). Pasu pits belong to whoever formed them. Any pit that becomes a Pasu during your turn of sowing can have its 4 shells transferred to your stash just by tapping on the Pasu pit, so long as it's not a Kasi pit."`
+);
+
+// Slide 8
+code = code.replace(
+  `"When you have no valid moves left on your turn, the Reshuffling phase begins. We both move remaining seeds to our Stashes. Then we fill our pits with 12 seeds each. Pits that can't be filled become permanently Rubbish."`,
+  `"When you have no valid moves left on your turn, the Reshuffling phase begins. We both move remaining seeds to our Stashes. Then we fill our pits with 12 seeds each. Pits that can't be filled become rubbish until they can be filled in the consequent reshuffling phases."`
+);
+
+// Remove quotes around the text in the component
+code = code.replace(
+  `>
                                 "{slide.text}"
-                            </p>
-                        </motion.div>
-                    </AnimatePresence>
-                </div>
-                
-                <div className="w-full max-w-lg flex items-center justify-between mt-auto px-4 shrink-0 pb-8">
-                    <button 
-                        onClick={handlePrev}
-                        disabled={currentSlide === 0}
-                        className={\`w-14 h-14 pixel-panel flex items-center justify-center transition-transform hover:-translate-y-1 \${currentSlide === 0 ? 'opacity-50 pointer-events-none' : ''}\`}
-                    >
-                        <ChevronLeft className="w-8 h-8 text-[#5d4037]" />
-                    </button>
-                    <div className="flex gap-2">
-                        {SLIDES.map((_, i) => (
-                            <div key={i} className={\`w-2 h-2 rounded-full \${i === currentSlide ? 'bg-amber-400' : 'bg-white/20'}\`} />
-                        ))}
-                    </div>
-                    <button 
-                        onClick={handleNext}
-                        className="w-14 h-14 pixel-panel flex items-center justify-center transition-transform hover:-translate-y-1"
-                    >
-                        {currentSlide === SLIDES.length - 1 ? (
-                            <X className="w-8 h-8 text-[#5d4037]" />
-                        ) : (
-                            <ChevronRight className="w-8 h-8 text-[#5d4037]" />
-                        )}
-                    </button>
-                </div>
-            </div>`;
+                            </p>`,
+  `>
+                                {slide.text}
+                            </p>`
+);
 
-const replacementContent = `            <div className="w-full max-w-5xl flex flex-col items-center justify-center min-h-[100dvh] pt-12 pb-8">
-                <div className="flex w-full items-center justify-center gap-4 md:gap-8 mb-6 px-4">
-                    <button 
-                        onClick={handlePrev}
-                        disabled={currentSlide === 0}
-                        className={\`hidden sm:flex w-12 h-12 md:w-16 md:h-16 shrink-0 pixel-panel items-center justify-center transition-transform hover:-translate-y-1 \${currentSlide === 0 ? 'opacity-50 pointer-events-none' : ''}\`}
-                    >
-                        <ChevronLeft className="w-8 h-8 text-[#5d4037]" />
-                    </button>
-
-                    <div className="w-full max-w-md md:max-w-lg aspect-square relative pixel-panel border-8 border-[#3e2723] bg-[#3e2723] rounded-sm shadow-2xl flex items-center justify-center overflow-hidden shrink-0">
-                        <AnimatePresence mode="wait">
-                            <motion.img 
-                                key={slide.character}
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 1.05 }}
-                                transition={{ duration: 0.3 }}
-                                src={slide.character === 'grandma' ? "/grandma.png" : "/grandpa.png"} 
-                                alt={slide.character} 
-                                className="w-full h-full object-cover" 
-                                style={{ imageRendering: 'pixelated' }} 
-                            />
-                        </AnimatePresence>
-                    </div>
-
-                    <button 
-                        onClick={handleNext}
-                        className="hidden sm:flex w-12 h-12 md:w-16 md:h-16 shrink-0 pixel-panel items-center justify-center transition-transform hover:-translate-y-1"
-                    >
-                        {currentSlide === SLIDES.length - 1 ? (
-                            <X className="w-8 h-8 text-[#5d4037]" />
-                        ) : (
-                            <ChevronRight className="w-8 h-8 text-[#5d4037]" />
-                        )}
-                    </button>
-                </div>
-                
-                <div className="w-full max-w-3xl relative px-4 md:px-12 shrink-0 mb-6 min-h-[140px] flex items-center justify-center">
-                    <AnimatePresence mode="wait">
-                        <motion.div 
-                            key={currentSlide}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            transition={{ duration: 0.2 }}
-                            className="w-full text-center"
-                        >
-                            <p className="font-display text-xl md:text-2xl lg:text-3xl leading-tight text-[#f5e6d3] drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">
-                                "{slide.text}"
-                            </p>
-                        </motion.div>
-                    </AnimatePresence>
-                </div>
-                
-                {/* Mobile controls */}
-                <div className="w-full max-w-sm flex sm:hidden items-center justify-between px-4 shrink-0 mb-4">
-                    <button 
-                        onClick={handlePrev}
-                        disabled={currentSlide === 0}
-                        className={\`w-12 h-12 pixel-panel flex items-center justify-center transition-transform active:scale-95 \${currentSlide === 0 ? 'opacity-50 pointer-events-none' : ''}\`}
-                    >
-                        <ChevronLeft className="w-6 h-6 text-[#5d4037]" />
-                    </button>
-                    <button 
-                        onClick={handleNext}
-                        className="w-12 h-12 pixel-panel flex items-center justify-center transition-transform active:scale-95"
-                    >
-                        {currentSlide === SLIDES.length - 1 ? (
-                            <X className="w-6 h-6 text-[#5d4037]" />
-                        ) : (
-                            <ChevronRight className="w-6 h-6 text-[#5d4037]" />
-                        )}
-                    </button>
-                </div>
-
-                <div className="flex gap-2 flex-wrap justify-center px-4 max-w-xl pb-4">
-                    {SLIDES.map((_, i) => (
-                        <div key={i} className={\`w-2 h-2 rounded-full transition-colors \${i === currentSlide ? 'bg-amber-400' : 'bg-white/20'}\`} />
-                    ))}
-                </div>
-            </div>`;
-
-code = code.replace(targetContent, replacementContent);
 fs.writeFileSync('src/components/Cutscene.tsx', code);

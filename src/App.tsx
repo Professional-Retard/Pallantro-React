@@ -9,7 +9,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { initAudio, toggleMute, isMuted } from './engine/audio';
 import { HelpModal } from './components/HelpModal';
 import { Cutscene } from './components/Cutscene';
-import { HelpCircle, LogOut, Volume2, VolumeX } from 'lucide-react';
+import { HelpCircle, LogOut, Volume2, VolumeX, BarChart2 } from 'lucide-react';
+import { StatsModal } from './components/StatsModal';
+import { incrementTimePlayed, recordWin, updatePallantroStats } from './engine/stats';
 import { CoinIcon } from './components/CoinIcon';
 
 const TossingShell = ({ faceUp, className = "" }: { faceUp: boolean, className?: string }) => (
@@ -25,6 +27,7 @@ export default function App() {
   const [muted, setMuted] = useState(isMuted());
   const [gameMode, setGameMode] = useState<'pallantro'|'classic'>('pallantro');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
   
   const [pits, setPits] = useState<Pit[]>([]);
   const [stash, setStash] = useState<Seed[]>([]);
@@ -55,7 +58,17 @@ export default function App() {
   React.useEffect(() => { playerStashRef.current = stash; }, [stash]);
   React.useEffect(() => { enemyStashRef.current = enemyStash; }, [enemyStash]);
 
-  const startGame = (mode: 'pallantro' | 'classic' = 'pallantro') => {
+  useEffect(() => {
+     if (route === 'game') {
+         const interval = setInterval(() => {
+             incrementTimePlayed(gameMode, 1);
+         }, 1000);
+         return () => clearInterval(interval);
+     }
+  }, [route, gameMode]);
+
+
+  const startGame = (mode: 'pallantro' | 'classic' | '1v1' = 'pallantro') => {
     abortSow();
     setTransitionPhase('none');
     setGameMode(mode);
@@ -73,7 +86,7 @@ export default function App() {
     setSowsLeft(4);
     setTurnHistory([]);
     setIsInjectMode(false);
-    if (mode === 'classic') {
+    if (mode === 'classic' || mode === '1v1') {
         // inline startBlind logic since startBlind isn't hoisted
         setTossPhase('tossing');
         setFastMode(false);
@@ -104,7 +117,7 @@ export default function App() {
   const [turnHistory, setTurnHistory] = useState<{chips: number, mult: number, stashBonus: number, finalScore: number}[]>([]);
 
   const handleSowComplete = (details: {chips: number, mult: number, stashBonus: number, finalScore: number}, isEnemy: boolean) => {
-     if (gameMode === 'classic') {
+     if (gameMode === 'classic' || gameMode === '1v1') {
          setActivePlayer(isEnemy ? 'player' : 'enemy');
          return;
      }
@@ -151,9 +164,16 @@ export default function App() {
   const needsPlayerInject = validPlayerMoves === 0 && activePlayer === 'player' && tossPhase === 'done' && !isSowing && transitionPhase === 'none';
   const needsEnemyInject = validEnemyMoves === 0 && activePlayer === 'enemy' && tossPhase === 'done' && !isSowing && transitionPhase === 'none';
 
+  
+  useEffect(() => {
+     if (route === 'gameover' && gameMode === 'pallantro') {
+         updatePallantroStats(score, currentAnte.ante);
+     }
+  }, [route]);
+
   useEffect(() => {
      if (route !== 'game') return;
-     if (gameMode === 'classic') {
+     if (gameMode === 'classic' || gameMode === '1v1') {
          if ((needsPlayerInject || needsEnemyInject) && transitionPhase === 'none') {
              triggerReshuffle();
          }
@@ -166,7 +186,7 @@ export default function App() {
   }, [needsPlayerInject, needsEnemyInject, stash.length, gameMode, transitionPhase, route]);
 
   useEffect(() => {
-      if (!needsPlayerInject || gameMode === 'classic') setIsInjectMode(false);
+      if (!needsPlayerInject || gameMode === 'classic' || gameMode === '1v1') setIsInjectMode(false);
   }, [needsPlayerInject, gameMode]);
 
 
@@ -218,12 +238,15 @@ export default function App() {
              if (!skipRef.current) await new Promise(resolve => setTimeout(resolve, 1000));
              
              if (currentPStash.length < 12) {
-                 setGameOverReason('Bankrupt! You ran out of seeds.');
+                 if (gameMode === '1v1') recordWin('1v1');
+                 setGameOverReason(gameMode === '1v1' ? 'Player 2 Wins! Player 1 ran out of seeds.' : 'Bankrupt! You ran out of seeds.');
                  setRoute('gameover');
                  return false;
              }
              if (currentEStash.length < 12) {
-                 setGameOverReason(gameMode === 'classic' ? 'Victory! The opponent ran out of seeds.' : 'Victory! The opponent ran out of seeds.');
+                 if (gameMode === '1v1') recordWin('1v1');
+                 else if (gameMode === 'classic') recordWin('classic');
+                 setGameOverReason(gameMode === '1v1' ? 'Player 1 Wins! Player 2 ran out of seeds.' : 'Victory! The opponent ran out of seeds.');
                  setRoute('gameover');
                  return false;
              }
@@ -281,7 +304,7 @@ export default function App() {
   React.useEffect(() => { pitsRef.current = pits; }, [pits]);
 
   useEffect(() => {
-      if (activePlayer === 'enemy' && route === 'game' && tossPhase === 'done' && !isSowing && transitionPhase === 'none') {
+      if (gameMode !== '1v1' && activePlayer === 'enemy' && route === 'game' && tossPhase === 'done' && !isSowing && transitionPhase === 'none') {
           let isCancelled = false;
 
           const runAI = async () => {
@@ -304,10 +327,11 @@ export default function App() {
               if (bestPit !== -1) {
                   runSow(bestPit, true, latestPits);
               } else {
-                  if (gameMode === 'classic') {
+                  if (gameMode === 'classic' || gameMode === '1v1') {
                       return; // Handled by triggerReshuffle
                   }
                   if (enemyStashRef.current.length < 12) {
+                      if (gameMode === 'classic') recordWin('classic');
                       setGameOverReason('Victory! The opponent ran out of seeds and cannot inject.');
                       setTimeout(() => setRoute('gameover'), 1000);
                       return;
@@ -354,6 +378,7 @@ export default function App() {
      }
      
      if (nextAnteIdx >= ANTES.length) {
+         if (gameMode === 'pallantro') recordWin('pallantro');
          setGameOverReason('You beat the game!');
          setRoute('gameover');
          return;
@@ -418,7 +443,7 @@ export default function App() {
         
         {route === 'menu' && (
           <motion.div key="menu" exit={{ opacity: 0 }} className="flex-1 flex flex-col items-center justify-center relative p-8">
-             <div className="absolute inset-0 bg-[#5c3a21] z-0"></div>
+             {/* removed solid bg to show checkered pattern */}
              <div className="absolute top-8 right-8 z-20 flex flex-col gap-2">
                 <button onClick={() => setIsHelpOpen(true)} className="flex items-center justify-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
                   <HelpCircle className="w-4 h-4" /> How to Play
@@ -426,15 +451,23 @@ export default function App() {
                 <button onClick={() => setMuted(toggleMute())} className="flex items-center justify-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
                   {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />} {muted ? 'Unmute' : 'Mute'} SFX
                 </button>
+                <button onClick={() => setIsStatsOpen(true)} className="flex items-center justify-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
+                  <BarChart2 className="w-4 h-4" /> Stats
+                </button>
              </div>
              <div className="z-10 flex flex-col items-center gap-6">
-                <h1 className="text-6xl md:text-[8rem] font-display text-[#271410] font-bold mb-2 tracking-[-0.02em]">PALLANTRO</h1>
+                <h1 className="text-[12vw] sm:text-7xl md:text-[6rem] lg:text-[7rem] text-center px-4 font-display text-[#271410] font-bold mb-2 tracking-[-0.02em] leading-tight">PALLANTRO</h1>
                 <div className="flex gap-4 mt-8">
-                  <button onClick={() => startGame('classic')} className="px-8 py-4 pixel-btn font-display uppercase tracking-wider text-2xl transition-transform hover:-translate-y-1">
+                  <button onClick={() => startGame('classic')} className="px-8 py-4 pixel-btn-classic font-display uppercase tracking-wider text-2xl transition-transform hover:-translate-y-1">
                      CLASSIC
                   </button>
-                  <button onClick={() => startGame('pallantro')} className="px-8 py-4 pixel-btn-primary font-display uppercase tracking-wider text-2xl shadow-[0_0_20px_rgba(37,99,235,0.4)] transition-transform hover:-translate-y-1">
+                  <button onClick={() => startGame('pallantro')} className="px-8 py-4 pixel-btn-pallantro font-display uppercase tracking-wider text-2xl transition-transform hover:-translate-y-1 shadow-[0_0_20px_rgba(217,119,6,0.4)]">
                      PALLANTRO
+                  </button>
+                </div>
+                <div className="flex gap-4 mt-4">
+                  <button onClick={() => startGame('1v1')} className="px-8 py-4 pixel-btn-1v1 font-display uppercase tracking-wider text-2xl transition-transform hover:-translate-y-1">
+                     1 v 1
                   </button>
                 </div>
                 <div className="flex justify-center mt-2">
@@ -548,7 +581,7 @@ export default function App() {
                <div className="flex flex-col">
                   <div className="flex items-center gap-4 mb-2">
                      <span className="font-mono text-amber-500 text-sm tracking-widest uppercase">
-                        {gameMode === 'classic' ? 'CLASSIC MODE' : `RUNNING_BLIND // ANTE_${currentAnte.ante < 10 ? `0${currentAnte.ante}` : currentAnte.ante}`}
+                        {gameMode === 'classic' ? 'CLASSIC MODE' : gameMode === '1v1' ? '1v1 MODE' : `RUNNING_BLIND // ANTE_${currentAnte.ante < 10 ? `0${currentAnte.ante}` : currentAnte.ante}`}
                      </span>
                      <button onClick={() => setIsHelpOpen(true)} className="flex items-center gap-2 px-3 py-1 pixel-btn uppercase font-mono text-[10px] transition-colors pointer-events-auto" title="How to Play">
                        <HelpCircle className="w-3 h-3" /> How to Play
@@ -605,21 +638,42 @@ export default function App() {
             <main className="flex-1 flex flex-col items-center justify-center w-full relative">
                <div className="w-full flex justify-between items-center mb-4 px-8">
                   <div className="flex items-center gap-4 text-[#d7ccc8] font-mono text-sm uppercase">
-                      {gameMode === "classic" ? "Grandma" : "Grandpa"} Stash: <span className="text-[#271410] font-bold text-xl">{enemyStash.length}</span>
+                      {gameMode === '1v1' ? "Player 2" : gameMode === "classic" ? "Grandma" : "Grandpa"} Stash: <span className="text-[#271410] font-bold text-xl">{enemyStash.length}</span>
                   </div>
                   {activePlayer === 'enemy' && tossPhase === 'done' && (
-                      <div className="text-rose-500 font-mono animate-pulse uppercase">{gameMode === "classic" ? "Grandma" : "Grandpa"} is thinking...</div>
+                      <div className="text-rose-500 font-mono animate-pulse uppercase">{gameMode === "1v1" ? "Player 2's Turn" : (gameMode === "classic" ? "Grandma" : "Grandpa") + " is thinking..."}</div>
+                  )}
+                  {activePlayer === 'player' && tossPhase === 'done' && gameMode === '1v1' && (
+                      <div className="text-blue-500 font-mono animate-pulse uppercase">Player 1's Turn</div>
                   )}
                </div>
                
+               {gameMode !== '1v1' && (
                <div className="flex flex-col items-center mb-4 sm:mb-6 z-10 relative w-full">
                  <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 pixel-panel p-1 border-4 border-[#3e2723] bg-[#3e2723] rounded-sm relative shadow-xl flex items-center justify-center overflow-hidden">
                     <img src={gameMode === 'classic' ? "/grandma.png" : "/grandpa.png"} alt={gameMode === "classic" ? "Grandma" : "Grandpa"} className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />
                  </div>
                </div>
+               )}
 
-               <Board pits={pits} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} onPitClick={(id) => {
-                   if (activePlayer === 'player' && tossPhase === 'done' && !isSowing) {
+               <Board pits={pits} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} activePlayer={activePlayer} onPitClick={(id) => {
+                   if (gameMode === '1v1') {
+                       if (activePlayer === 'player' && tossPhase === 'done' && !isSowing) {
+                           if (id >= 0 && id <= 6) {
+                               const pit = pitsRef.current[id];
+                               if (!pit.isRubbish && pit.seeds.length > 0 && !pit.isKasi) {
+                                   runSow(id, false);
+                               }
+                           }
+                       } else if (activePlayer === 'enemy' && tossPhase === 'done' && !isSowing) {
+                           if (id >= 7 && id <= 13 && id !== 10) {
+                               const pit = pitsRef.current[id];
+                               if (!pit.isRubbish && pit.seeds.length > 0 && !pit.isKasi) {
+                                   runSow(id, true);
+                               }
+                           }
+                       }
+                   } else if (activePlayer === 'player' && tossPhase === 'done' && !isSowing) {
                        const pit = pitsRef.current[id];
                        if (isInjectMode) {
                            if (pit.id <= 6 && !pit.isKasi && !pit.isRubbish && pit.seeds.length === 0) {
@@ -645,7 +699,7 @@ export default function App() {
 
                <div className="w-full flex justify-between items-center mt-4 px-8">
                   <div className="flex items-center gap-4 text-[#d7ccc8] font-mono text-sm uppercase">
-                      Player Stash: <span className="text-[#d84315] text-xl">{stash.length}</span>
+                      {gameMode === '1v1' ? "Player 1" : "Player"} Stash: <span className="text-[#d84315] text-xl">{stash.length}</span>
                   </div>
                   {activePlayer === 'player' && tossPhase === 'done' && !isSowing && (
                       <div className="flex items-center gap-4">
@@ -787,6 +841,7 @@ export default function App() {
       </AnimatePresence>
 
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} gameMode={route === "menu" ? undefined : gameMode} />
+      <StatsModal isOpen={isStatsOpen} onClose={() => setIsStatsOpen(false)} />
     </div>
   );
 }

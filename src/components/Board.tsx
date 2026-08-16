@@ -20,7 +20,7 @@ const CowryShell: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-const Pit = ({ pit, onClick, isSowing, isInjectMode, gameMode }: { pit: PitType, onClick: () => void, isSowing: boolean, isInjectMode?: boolean, gameMode?: 'pallantro'|'classic', key?: React.Key }) => {
+const Pit = ({ pit, onClick, isSowing, isInjectMode, gameMode, activePlayer }: { pit: PitType, onClick: () => void, isSowing: boolean, isInjectMode?: boolean, gameMode?: 'pallantro'|'classic'|'1v1', activePlayer?: 'player'|'enemy', key?: React.Key }) => {
   const [burst, setBurst] = useState(false);
   
   useEffect(() => {
@@ -38,8 +38,16 @@ const Pit = ({ pit, onClick, isSowing, isInjectMode, gameMode }: { pit: PitType,
                     pit.claimedBy === 'both' ? 'border-purple-500' : 'border-yellow-500';
   } else if (!pit.isRubbish && isInjectMode && pit.seeds.length === 0 && pit.id <= 6 && !pit.isKasi) {
      customBorder = 'border-blue-500/50';
-  } else if (!pit.isRubbish && !isSowing && !isInjectMode && pit.seeds.length > 0 && pit.id <= 6 && !pit.isKasi) {
-     customBorder = 'hover:border-blue-500 hover:-translate-y-1';
+  } else if (!pit.isRubbish && !isSowing && !isInjectMode && pit.seeds.length > 0 && !pit.isKasi) {
+     if (gameMode === '1v1') {
+         if (activePlayer === 'player' && pit.id <= 6) {
+             customBorder = 'hover:border-blue-500 hover:-translate-y-1';
+         } else if (activePlayer === 'enemy' && pit.id > 6) {
+             customBorder = 'hover:border-rose-500 hover:-translate-y-1';
+         }
+     } else if (pit.id <= 6) {
+         customBorder = 'hover:border-blue-500 hover:-translate-y-1';
+     }
   }
 
   return (
@@ -49,10 +57,10 @@ const Pit = ({ pit, onClick, isSowing, isInjectMode, gameMode }: { pit: PitType,
         initAudio();
         onClick();
       }}
-      disabled={pit.isRubbish || (!pit.pasuActive && !isSowing && !isInjectMode && (pit.seeds.length === 0 || pit.isKasi || pit.id > 6)) || (!pit.pasuActive && isInjectMode && (pit.seeds.length > 0 || pit.isKasi || pit.id > 6))}
+      disabled={pit.isRubbish || (!pit.pasuActive && !isSowing && !isInjectMode && (pit.seeds.length === 0 || pit.isKasi || (gameMode === '1v1' ? (activePlayer === 'player' ? pit.id > 6 : pit.id <= 6) : pit.id > 6))) || (!pit.pasuActive && isInjectMode && (pit.seeds.length > 0 || pit.isKasi || pit.id > 6))}
       className={`relative flex-1 min-w-[2.5rem] max-w-[3.5rem] sm:max-w-16 md:max-w-20 lg:max-w-24 aspect-[1/1.2] flex flex-col items-center justify-center p-1 sm:p-2 transition-transform overflow-hidden
         ${pit.isRubbish ? 'bg-[#5d4037] border-4 border-dashed border-[#271410] opacity-50 select-none pointer-events-none' : 'pixel-panel-dark'}
-        ${(!pit.isRubbish && !isSowing && !isInjectMode && pit.seeds.length > 0 && pit.id <= 6 && !pit.isKasi) || (!pit.isRubbish && isInjectMode && pit.seeds.length === 0 && pit.id <= 6 && !pit.isKasi) ? 'cursor-pointer' : 'cursor-pointer'}
+        ${(!pit.isRubbish && !isSowing && !isInjectMode && pit.seeds.length > 0 && !pit.isKasi && (gameMode === '1v1' ? (activePlayer === 'player' ? pit.id <= 6 : pit.id > 6) : pit.id <= 6)) || (!pit.isRubbish && isInjectMode && pit.seeds.length === 0 && pit.id <= 6 && !pit.isKasi) ? 'cursor-pointer' : 'cursor-default'}
         ${customBorder}
       `}
     >
@@ -86,7 +94,7 @@ const Pit = ({ pit, onClick, isSowing, isInjectMode, gameMode }: { pit: PitType,
   );
 };
 
-export const Board = ({ pits, isSowing, onPitClick, onPasuTap, isInjectMode, gameMode }: { pits: PitType[], isSowing: boolean, onPitClick: (i: number) => void, onPasuTap: (i: number) => void, isInjectMode?: boolean, gameMode?: 'pallantro'|'classic' }) => {
+export const Board = ({ pits, isSowing, onPitClick, onPasuTap, isInjectMode, gameMode, activePlayer }: { pits: PitType[], isSowing: boolean, onPitClick: (i: number) => void, onPasuTap: (i: number) => void, isInjectMode?: boolean, gameMode?: 'pallantro'|'classic'|'1v1', activePlayer?: 'player'|'enemy' }) => {
    const topRow = pits.slice(7, 14).reverse();
    const bottomRow = pits.slice(0, 7);
 
@@ -94,12 +102,12 @@ export const Board = ({ pits, isSowing, onPitClick, onPasuTap, isInjectMode, gam
      <div className="flex flex-col gap-6 sm:gap-10 w-full max-w-[1024px] mx-auto items-center justify-center py-8">
         <div className="flex gap-1 sm:gap-2 md:gap-3 w-full max-w-[100vw] justify-center relative px-1 sm:px-2">
             {topRow.map(pit => (
-               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
+               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} activePlayer={activePlayer} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
             ))}
         </div>
         <div className="flex gap-1 sm:gap-2 md:gap-3 w-full max-w-[100vw] justify-center relative px-1 sm:px-2">
             {bottomRow.map(pit => (
-               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
+               <Pit key={pit.id} pit={pit} isSowing={isSowing} isInjectMode={isInjectMode} gameMode={gameMode} activePlayer={activePlayer} onClick={() => pit.pasuActive ? onPasuTap(pit.id) : (!isSowing ? onPitClick(pit.id) : null)} />
             ))}
         </div>
      </div>
