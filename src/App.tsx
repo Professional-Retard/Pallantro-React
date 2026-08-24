@@ -9,8 +9,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { initAudio, toggleMute, isMuted } from './engine/audio';
 import { HelpModal } from './components/HelpModal';
 import { Cutscene } from './components/Cutscene';
-import { HelpCircle, LogOut, Volume2, VolumeX, BarChart2 } from 'lucide-react';
+import { HelpCircle, LogOut, Volume2, VolumeX, BarChart2, Heart } from 'lucide-react';
 import { StatsModal } from './components/StatsModal';
+import { SupportModal } from './components/SupportModal';
 import { incrementTimePlayed, recordWin, updatePallantroStats } from './engine/stats';
 import { CoinIcon } from './components/CoinIcon';
 
@@ -28,6 +29,7 @@ export default function App() {
   const [gameMode, setGameMode] = useState<'pallantro'|'classic'>('pallantro');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
   
   const [pits, setPits] = useState<Pit[]>([]);
   const [stash, setStash] = useState<Seed[]>([]);
@@ -454,6 +456,9 @@ export default function App() {
                 <button onClick={() => setIsStatsOpen(true)} className="flex items-center justify-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors">
                   <BarChart2 className="w-4 h-4" /> Stats
                 </button>
+                <button onClick={() => setIsSupportOpen(true)} className="flex items-center justify-center gap-2 px-4 py-2 pixel-btn uppercase font-mono text-sm transition-colors text-rose-200 border-rose-900 bg-rose-950/80 hover:bg-rose-900">
+                  <Heart className="w-4 h-4 text-rose-500 fill-rose-500" /> Support
+                </button>
              </div>
              <div className="z-10 flex flex-col items-center gap-6">
                 <h1 className="text-[12vw] sm:text-7xl md:text-[6rem] lg:text-[7rem] text-center px-4 font-display text-[#271410] font-bold mb-2 tracking-[-0.02em] leading-tight">PALLANTRO</h1>
@@ -842,6 +847,7 @@ export default function App() {
 
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} gameMode={route === "menu" ? undefined : gameMode} />
       <StatsModal isOpen={isStatsOpen} onClose={() => setIsStatsOpen(false)} />
+      <SupportModal isOpen={isSupportOpen} onClose={() => setIsSupportOpen(false)} />
     </div>
   );
 }
